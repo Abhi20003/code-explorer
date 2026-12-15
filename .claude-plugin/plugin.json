@@ -1,0 +1,22 @@
+{
+  "name": "code-explorer",
+  "displayName": "Code Explorer",
+  "version": "0.1.5",
+  "description": "Turn any repository into a zoomable architecture map, walkthrough pages for its main flows, and design pages that explain a pull request: the concepts, patterns and decisions behind it.",
+  "author": {
+    "name": "Abhishek Khurana",
+    "url": "https://github.com/Abhi20003"
+  },
+  "homepage": "https://github.com/Abhi20003/code-explorer",
+  "repository": "https://github.com/Abhi20003/code-explorer",
+  "keywords": [
+    "architecture",
+    "codebase",
+    "diagram",
+    "onboarding",
+    "pull-request",
+    "learning",
+    "tree-sitter"
+  ],
+  "license": "MIT"
+}

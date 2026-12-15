@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "code-explorer",
+  "description": "Code Explorer: understand a codebase, and the changes to it, as maps and design pages.",
+  "owner": {
+    "name": "Abhishek Khurana",
+    "url": "https://github.com/Abhi20003"
+  },
+  "plugins": [
+    {
+      "name": "code-explorer",
+      "description": "Zoomable architecture map, walkthrough pages and pull-request design pages for any repository.",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}
