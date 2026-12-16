@@ -4,34 +4,21 @@ Turns a repository into an interactive map you can zoom through, plus readable p
 flows and individual changes. It is built for engineers who need to understand a codebase or a change, often one
 an AI assistant wrote, well enough to explain its design.
 
-What you get for a repository:
+## Install
 
-- **`explorer.html`**: one continuous, zoomable map. Areas open into files, files into classes and functions,
-  classes into methods. Scroll to zoom in (a box opens) or out (it folds back up). Click a function to read its
-  code, with every line that calls something linked to the code it calls.
-- **`tour-*.html`** (with `--ai`): walkthrough pages for the main flows, for example "how a call gets resolved". The page scrolls; a
-  pinned route diagram zooms in on the current step.
-- **`learn-*.html`** (with `--ai --pr` or `--commit`): a design page for one change. It covers the problem,
-  the idea, a mechanism diagram with a before/after toggle, the patterns used, the design decisions with their
-  alternatives, and self-check questions. Each code block links into the explorer at that line.
+### 1. Check what you need
 
-Each output is a single self-contained HTML file. Open it in a browser; no server is needed.
+| you need | for | check with |
+|---|---|---|
+| macOS or Linux, with `bash` and `git` | everything | `git --version` |
+| Python 3.10 or newer | everything | `python3 --version` |
+| [Claude Code](https://claude.com/claude-code), logged in | the plugin, and anything with `--ai` | `claude --version` |
+| [GitHub CLI](https://cli.github.com), logged in | explaining a pull request | `gh auth status` |
+| a browser with internet access | viewing the pages (they load libraries and fonts from CDNs) | |
 
-## See it
+Windows is untested. The tool is a bash script, so it would need WSL.
 
-All screenshots are of this repository, explored by itself.
-
-![Zooming into an area, opening a function, and zooming back out](docs/tour.gif)
-
-| The whole repository | One area opened |
-|---|---|
-| ![Map of the repository](docs/explorer_map.png) | ![The code_graph area with its functions and calls](docs/explorer_area.png) |
-| **A function and its code** | **A walkthrough page** |
-| ![var_type selected, code in the side card](docs/explorer_code.png) | ![Step 4 of the call-resolution walkthrough](docs/tour_step.png) |
-| **A change page: why** | **A change page: how it works** |
-| ![Design page for commit 07b3c04](docs/pr_top.png) | ![Mechanism diagram with the code for one part](docs/pr_how.png) |
-
-## Install as a Claude Code plugin
+### 2. Install the plugin
 
 In Claude Code, run:
 
@@ -46,8 +33,27 @@ On Claude Code older than 2.1.275, add the marketplace first:
 /plugin install code-explorer@code-explorer
 ```
 
-Requirements: python3 3.10 or newer. `--pr` also needs the GitHub CLI (`gh`). On the first run the plugin installs
-its Python dependencies (tree-sitter and its grammars) into `~/.code-explorer/venv`, which takes about a minute.
+If the `/code-explorer:` commands don't appear, restart Claude Code.
+
+### 3. Map your first repository
+
+Open Claude Code in any repository and run:
+
+```
+/code-explorer:explore
+```
+
+The map opens in your browser. The first run also installs the Python dependencies (tree-sitter and its grammars)
+into `~/.code-explorer/venv`, which takes about a minute. Later runs skip this.
+
+### Good to know before you run it
+
+- **The plain map runs on your machine.** The script parses the code locally and makes no AI calls.
+- **`--ai` and `explain-change` use your Claude account.** They send code from the repository to Claude through the
+  `claude` CLI. Results are saved and reused on later runs, even if the code has changed since. To regenerate
+  them, delete `~/.code-explorer/out/<repo name>/ai/`.
+- **Everything is saved in `~/.code-explorer/`**, not in your repository: results in `out/<repo name>/`, cloned
+  repositories in `repos/`. Set `CODE_EXPLORER_HOME` to use another folder.
 
 ## Use it from Claude Code
 
@@ -77,10 +83,36 @@ cd code-explorer
 ./explore.sh ~/src/some-repo --ai --commit a1b2c3d    # + a design page for a commit
 ```
 
-`--ai` needs the [Claude Code](https://claude.com/claude-code) CLI (`claude`) logged in.
+When it finishes, it prints the path of `explorer.html`. Open that file in your browser.
 
-Output goes to `~/.code-explorer/out/<repo name>/`. Open `explorer.html`. Clones go to `~/.code-explorer/repos/`.
-Set `CODE_EXPLORER_HOME` to keep everything somewhere else.
+## What you get
+
+For each repository:
+
+- **`explorer.html`**: one continuous, zoomable map. Areas open into files, files into classes and functions,
+  classes into methods. Scroll to zoom in (a box opens) or out (it folds back up). Click a function to read its
+  code, with every line that calls something linked to the code it calls.
+- **`tour-*.html`** (with `--ai`): walkthrough pages for the main flows, for example "how a call gets resolved". The page scrolls; a
+  pinned route diagram zooms in on the current step.
+- **`learn-*.html`** (with `--ai --pr` or `--commit`): a design page for one change. It covers the problem,
+  the idea, a mechanism diagram with a before/after toggle, the patterns used, the design decisions with their
+  alternatives, and self-check questions. Each code block links into the explorer at that line.
+
+Each output is a single self-contained HTML file. Open it in a browser; no server is needed.
+
+## See it
+
+All screenshots are of this repository, explored by itself.
+
+![Zooming into an area, opening a function, and zooming back out](docs/tour.gif)
+
+| The whole repository | One area opened |
+|---|---|
+| ![Map of the repository](docs/explorer_map.png) | ![The code_graph area with its functions and calls](docs/explorer_area.png) |
+| **A function and its code** | **A walkthrough page** |
+| ![var_type selected, code in the side card](docs/explorer_code.png) | ![Step 4 of the call-resolution walkthrough](docs/tour_step.png) |
+| **A change page: why** | **A change page: how it works** |
+| ![Design page for commit 07b3c04](docs/pr_top.png) | ![Mechanism diagram with the code for one part](docs/pr_how.png) |
 
 ## How it works
 
