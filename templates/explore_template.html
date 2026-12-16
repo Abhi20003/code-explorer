@@ -1,12 +1,8 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Code explorer</title>
-<script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
-<script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
-<script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/@highlightjs/cdn-assets@11.10.0/styles/github-dark.min.css">
-<script src="https://unpkg.com/@highlightjs/cdn-assets@11.10.0/highlight.min.js"></script>
+<html lang="en"><head><meta charset="utf-8"><title>Code explorer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--HEAD-->
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
 :root{--bg:#0a0b0d;--p:#101114;--p2:#16181c;--l:#212329;--l2:#2c2f37;--fg:#ececf1;--fg2:#c2c5cd;--m:#80858f;--a:#8aa6ff;--a2:#5b7cfa;--hl:#1c1e14;--sans:'Geist',-apple-system,system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,Menlo,monospace}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--fg);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased;display:grid;grid-template-rows:54px 1fr;grid-template-columns:0 1fr;grid-template-areas:"top top" "tree graph";height:100vh;overflow:hidden;transition:grid-template-columns .22s ease}
@@ -28,7 +24,7 @@ a{color:var(--a);text-decoration:none;cursor:pointer}a:hover{color:#b4c5ff}
 #res{position:absolute;top:50px;right:14px;width:500px;max-height:460px;overflow:auto;background:#121317;border:1px solid var(--l2);border-radius:14px;padding:6px;display:none;z-index:9;box-shadow:0 24px 60px #000d}
 #res div{padding:8px 11px;cursor:pointer;font:12.5px var(--mono);border-radius:8px}#res div:hover,#res div.on{background:#1e2129}#res small{color:var(--m);margin-left:8px;font-family:var(--sans)}
 #tree{grid-area:tree;overflow:auto;border-right:1px solid var(--l);padding:12px 8px;font-size:13px;background:var(--p)}
-#tree .r{padding:5px 9px;margin:1px 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:7px;color:var(--fg2);transition:background .12s}#tree .r:hover{background:#191b20;color:var(--fg)}#tree .r.on{background:#1d2540;color:#fff;box-shadow:inset 2px 0 var(--a2)}
+#tree .r{display:block;padding:5px 9px;margin:1px 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:7px;color:var(--fg2);transition:background .12s}#tree .r:hover{background:#191b20;color:var(--fg)}#tree .r.on{background:#1d2540;color:#fff;box-shadow:inset 2px 0 var(--a2)}
 #tree .r small{color:#565b65;float:right;font:11px var(--mono);margin-left:8px}
 #graph{grid-area:graph;position:relative;background:radial-gradient(circle at 1px 1px,#191b20 1px,transparent 0) 0 0/24px 24px,var(--bg)}
 #cy{position:absolute;inset:0}#graph.h #cy{top:120px}
@@ -49,13 +45,13 @@ body.treeon #mini{left:276px}
 #code h2{font:600 19px var(--sans);letter-spacing:-.015em;margin:0 0 4px;word-break:break-word}
 #code h4{margin:26px 0 10px;font-size:11px;color:var(--m);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
 #code .k{color:var(--m);font-size:12.5px}#code .doc{color:var(--fg2);line-height:1.65;margin-top:8px}
-table{border-collapse:collapse;width:100%}td{padding:8px 6px;border-bottom:1px solid var(--l);vertical-align:top;font-size:12.5px;color:var(--fg2)}td.n{text-align:right;color:var(--m);font:11.5px var(--mono);width:60px}tr:hover td{background:#14161a}
+table{border-collapse:collapse;width:100%}td{padding:8px 6px;border-bottom:1px solid var(--l);vertical-align:top;font-size:12.5px;color:var(--fg2)}td:first-child{overflow-wrap:anywhere;min-width:110px}td.n{text-align:right;color:var(--m);font:11.5px var(--mono);width:60px}tr:hover td{background:#14161a}
 .chips a{display:inline-block;margin:3px 5px 3px 0;padding:3px 11px;background:var(--p2);border:1px solid var(--l);border-radius:999px;font:12px var(--mono);color:#b7c6ff;transition:border-color .12s}.chips a:hover{border-color:var(--a2);color:#fff}
 .cchips a{display:inline-block;margin:3px 6px 3px 0;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;color:#0a0b0d;cursor:pointer}
 .note{border:1px solid var(--l);border-left:3px solid;padding:9px 12px;margin:8px 0;background:var(--p2);font-size:13px;border-radius:10px;line-height:1.55}.note .cat{font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin-right:6px;font-weight:600}.note .to{color:var(--m);margin-top:4px}
 pre{background:#0c0d10;border:1px solid var(--l);border-radius:12px;padding:10px 0;overflow:auto;font:12px/1.65 var(--mono);margin:6px 0}
 pre .ln{display:block;padding:0 12px;white-space:pre}pre .ln i{display:inline-block;width:44px;color:#454a54;font-style:normal;user-select:none}
-pre .ln.c{background:var(--hl)}pre .ln .go{margin-left:10px;font:500 11px var(--sans);color:var(--a);background:#1a2140;padding:1px 8px;border-radius:999px}
+pre .ln.c{background:var(--hl)}pre .ln [data-go]{margin-left:10px;font:500 11px var(--sans);color:var(--a);background:#1a2140;padding:1px 8px;border-radius:999px}
 pre .ln .nc{margin-left:8px;font:600 10.5px var(--sans);border-radius:999px;padding:1px 8px;color:#0a0b0d;cursor:pointer}
 pre .ln.add{background:#0d2618}pre .ln.fl{box-shadow:inset 3px 0 #ffcf5c;background:#262312}
 .spot{outline:3px solid #8aa6ff!important;outline-offset:-3px;position:relative;z-index:20;border-radius:10px}
@@ -64,45 +60,60 @@ pre .ln.add{background:#0d2618}pre .ln.fl{box-shadow:inset 3px 0 #ffcf5c;backgro
 #tour .n{font-size:10.5px;color:var(--a);text-transform:uppercase;letter-spacing:.1em;font-weight:600;margin-bottom:5px}#tour .bt{margin-top:12px;display:flex;justify-content:space-between}
 #tour button{border:0;border-radius:8px;padding:6px 14px;cursor:pointer;font:500 12.5px var(--sans)}#tour .nx{background:var(--a2);color:#fff}#tour .sk{background:none;color:var(--m)}
 #gmenu{position:absolute;top:50px;background:#121317;border:1px solid var(--l2);z-index:9;display:none;width:440px;border-radius:14px;padding:6px;box-shadow:0 24px 60px #000d;max-height:70vh;overflow:auto}
-#gmenu div{padding:8px 11px;cursor:pointer;border-radius:8px}#gmenu div:hover{background:#1e2129}#gmenu small{display:block;color:var(--m);font-size:12px;margin-top:2px}#gmenu .hd{color:var(--m);font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;font-weight:600;cursor:default;padding:10px 11px 4px}#gmenu .hd:hover{background:none}
+#gmenu div,#gmenu .mi{padding:8px 11px;cursor:pointer;border-radius:8px}#gmenu .mi{display:block;color:inherit}#gmenu .mi:hover{background:#1e2129}#gmenu small{display:block;color:var(--m);font-size:12px;margin-top:2px}#gmenu .hd{color:var(--m);font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;font-weight:600;cursor:default;padding:10px 11px 4px}#gmenu .hd:hover{background:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+#stale{color:#f2b366;font-size:12.5px;margin:8px 0;padding:8px 11px;border:1px solid #5a4423;border-radius:9px;background:#1d1710}
+@media (max-width:760px){#brand,#tourbtn,#top label,#treebtn{display:none}#q{width:120px;flex:1 1 90px}#crumbs{flex:2 1 80px;min-width:0}#card,body.wide #card{left:8px;right:8px;bottom:8px;width:auto;max-width:none;max-height:46vh}#legend,#hint,#mini{display:none!important}}
 </style></head><body>
-<div id="top"><div id="brand"><i></i>Explorer</div><button id="treebtn" title="File list (press [)">☰</button><span id="nav"><button id="back" title="back">←</button> <button id="fwd" title="forward">→</button></span>
+<div id="top"><div id="brand"><i></i>Explorer</div><button id="treebtn" aria-label="File list" title="File list (press [)">☰</button><span id="nav"><button id="back" title="back" aria-label="Back">←</button> <button id="fwd" title="forward" aria-label="Forward">→</button></span>
 <div id="crumbs"></div><button id="gbtn">▶ Walkthroughs & PRs</button><div id="gmenu"></div><button id="tourbtn">? How to navigate</button><label><input type="checkbox" id="hideu" checked> hide utils</label>
-<input id="q" placeholder="jump to symbol / module…  (press /)"><div id="res"></div></div>
-<div id="tree"></div><div id="graph"><div id="cy"></div><div id="hint"></div><div id="legend"></div></div><div id="dim"></div><div id="tour"></div><div id="card"><div id="cardbar"><b id="cardt"></b><button id="cardwide" title="Wider">⤢</button><button id="cardmin" title="Minimise (Esc)">–</button></div><div id="code"></div></div><div id="mini"><img><i></i></div>
+<input id="q" aria-label="Jump to a symbol or module" placeholder="jump to symbol / module…  (press /)"><div id="res"></div></div>
+<div id="tree"></div><div id="graph"><div id="cy"></div><div id="hint"></div><div id="legend"></div></div><div id="dim"></div><div id="tour"></div><div id="card"><div id="cardbar"><b id="cardt"></b><button id="cardwide" aria-label="Wider" title="Wider">⤢</button><button id="cardmin" aria-label="Minimise" title="Minimise (Esc)">–</button></div><div id="code"></div></div><div id="mini"><img alt="Overview of the map"><i></i></div>
+<!--DATA-->
 <script>
-const D=/*DATA*/null;
-const AI=/*AI*/null;
+// Names, paths, docs and AI text come from a repository we don't trust. Everything that goes into innerHTML passes through esc() or lk().
+const D=JSON.parse(document.getElementById('data-graph').textContent),AI=JSON.parse(document.getElementById('data-ai').textContent);
+const own=(o,k)=>o!=null&&typeof k=='string'&&Object.hasOwn(o,k),dict=()=>Object.create(null);
 const S=D.symbols,M=D.modules,SUB=D.subsystems;
-const out={},inc={},GUESS=new Set();for(const [a,b,l,h] of D.calls){(out[a]=out[a]||[]).push([b,l]);(inc[b]=inc[b]||[]).push([a,l]);if(h=='name')GUESS.add(a+'>'+b)}
+const out=dict(),inc=dict(),GUESS=new Set();for(const [a,b,l,h] of D.calls){(out[a]=out[a]||[]).push([b,l]);(inc[b]=inc[b]||[]).push([a,l]);if(h=='name')GUESS.add(a+'>'+b)}
 const sub=m=>M[m]?M[m].area:m;
-const fname=m=>M[m].file.split('/').pop();
-const HL={python:'python',typescript:'typescript',tsx:'typescript',javascript:'javascript',go:'go'};
+const fname=m=>{const p=M[m].file.split('/');return (M[m].is_pkg&&!M[m].files&&p.length>1?p[p.length-2]+'/':'')+p[p.length-1]};
+const HL={python:'python',typescript:'typescript',tsx:'typescript',javascript:'javascript',go:'go',java:'java',rust:'rust'};
 const AL=s=>s.replace(D.pkg+'.','');
 const isUtil=m=>/(^|\.)(utils?|helpers?|_state|exceptions|local|five|constants)(\.|$)/.test(m);
 const short=id=>{const s=S[id];return s?(s.cls?s.cls+'.':'')+s.name:id};
-const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const lk=(f,html,attrs='')=>`<a class="lk" href="#${esc(encodeURIComponent(JSON.stringify(f)))}" ${attrs}>${html}</a>`;   // a link to a place on the map; html must already be escaped
+const blobUrl=(file,from,to)=>D.blob+file.split('/').map(encodeURIComponent).join('/')+(from?`#L${from}-L${to}`:'');
+const srcLink=(file,label,from,to)=>D.blob?`<a href="${esc(blobUrl(file,from,to))}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`:esc(label);
 const CAT={Messaging:'#5aa9e6',Reliability:'#ff8a8a',Concurrency:'#f2b366',Orchestration:'#c4a2f5',Scheduling:'#6fe0c4',Storage:'#e0d76f',Observability:'#9fb5ff',Coordination:'#f59ad6',Security:'#a8ef6f',Configuration:'#b5bcc8',Extensibility:'#7fdcf0'};
 const NOTES=AI?AI.notes.filter(n=>n.sym):[];
 const areaDoc=s=>AI?.areas?.[s]?.summary||SUB[s].doc||'';
 const fileDoc=m=>AI?.files?.[m]||M[m].doc||'';
-const noteCard=n=>`<div class="note" style="border-color:${CAT[n.category]}"><span class="cat" style="color:${CAT[n.category]}">${n.category}</span><b>${esc(n.concept)}</b> · <a onclick='go({t:"sym",id:"${n.sym}",line:${n.line}})'>${esc(short(n.sym))} L${n.line}</a><div>${esc(n.text)}</div>${n.tradeoff?`<div class="to">Trade-off: ${esc(n.tradeoff)}</div>`:''}</div>`;
+const noteCard=n=>`<div class="note" style="border-color:${CAT[n.category]}"><span class="cat" style="color:${CAT[n.category]}">${n.category}</span><b>${esc(n.concept)}</b> · ${lk({t:'sym',id:n.sym,line:n.line},esc(short(n.sym))+' L'+n.line)}<div>${esc(n.text)}</div>${n.tradeoff?`<div class="to">Trade-off: ${esc(n.tradeoff)}</div>`:''}</div>`;
 const notesBlock=(list,title='Design notes here')=>list.length?`<h4>${title} (${list.length})</h4>${list.map(noteCard).join('')}`:'';
+const nameOf=s=>s==D.pkg?'(top level)':AL(s);
 const prAdded=()=>{const p=cur.pr&&AI&&AI.prs.find(x=>x.id==cur.pr);return p?p.added||{}:{}};
-function touched(f,keys){if(!f)return false;return keys.some(k=>{const m=S[k]?S[k].mod:k;return f.t=='sub'?sub(m)==f.id:f.t=='mod'?m==f.id:f.t=='sym'?(k==f.id||k.startsWith(f.id+'.')):false})}
+function touched(f,keys){if(!f)return false;return keys.some(k=>{const m=S[k]?S[k].mod:k;return f.t=='sub'?sub(m)==f.id:f.t=='dir'?DIR[f.id].mods.includes(m):f.t=='mod'?m==f.id:f.t=='sym'?(k==f.id||k.startsWith(f.id+'.')):false})}
+// A link can carry anything, so keep only a state that exists in this map.
+function valid(f){const root={t:'root'};if(!f||typeof f!='object')return root;const o={t:f.t,id:f.id};
+ if(f.t=='concept'?!(AI&&own(CAT,f.id)):!own({sub:SUB,dir:DIR,mod:M,sym:S}[f.t],f.id))return root;
+ if(f.t=='mod'&&own(BYFILE[f.id],f.file))o.file=f.file;if(f.t=='sym'&&Number.isInteger(f.line))o.line=f.line;if(AI&&AI.prs.some(p=>p.id===f.pr))o.pr=f.pr;return o}
 let hist=[],hi=-1,cur=null;
 function go(f,push=true){if(push){hist=hist.slice(0,hi+1);hist.push(f);hi=hist.length-1}cur=f;render()}
 back.onclick=()=>{if(hi>0){hi--;cur=hist[hi];render()}};fwd.onclick=()=>{if(hi<hist.length-1){hi++;cur=hist[hi];render()}};
 hideu.onchange=()=>render();
+const readHash=()=>{try{return location.hash.length>1?valid(JSON.parse(decodeURIComponent(location.hash.slice(1)))):{t:'root'}}catch(e){return{t:'root'}}};
+document.addEventListener('click',e=>{const a=e.target.closest('a.lk');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();go(valid(JSON.parse(decodeURIComponent(a.getAttribute('href').slice(1)))))});
+addEventListener('hashchange',()=>{const f=readHash();if(JSON.stringify(f)!=JSON.stringify(cur))go(f)});
 
 // ---------- tree ----------
-function drawTree(){const t=[];const sel=cur.id;const open=cur.t=='root'||cur.t=='concept'?null:(cur.t=='sub'?cur.id:sub(cur.t=='mod'?cur.id:S[cur.id].mod));
- Object.keys(SUB).sort((a,b)=>SUB[b].lines-SUB[a].lines).forEach(s=>{
-  t.push(`<div class="r ${sel==s?'on':''}" data-f="sub|${s}">${s==open?'▾':'▸'} ${s.replace(D.pkg+'.','')}<small>${(SUB[s].lines/1000).toFixed(1)}k</small></div>`);
-  if(s==open){SUB[s].mods.sort().forEach(m=>{t.push(`<div class="r ${sel==m?'on':''}" style="padding-left:24px" data-f="mod|${m}">${m.slice(s.length)||'(package)'}<small>${M[m].lines}</small></div>`);
-   const cm=cur.t=='sym'?S[cur.id].mod:cur.id; if(m==cm) Object.keys(S).filter(k=>S[k].mod==m&&S[k].kind!='method').forEach(k=>t.push(`<div class="r ${sel==k?'on':''}" style="padding-left:40px" data-f="sym|${k}">${S[k].kind=='class'?'◆':'ƒ'} ${S[k].name}</div>`))})}});
- tree.innerHTML=t.join('');tree.querySelectorAll('.r').forEach(r=>r.onclick=()=>{const [t,id]=r.dataset.f.split('|');go({t,id})});
- tree.querySelector('.r.on')?.scrollIntoView({block:'nearest'})}
+function drawTree(){const t=[],sel=cur.id,open=cur.t=='root'||cur.t=='concept'?null:cur.t=='sub'?cur.id:cur.t=='dir'?DIR[cur.id].area:sub(cur.t=='mod'?cur.id:S[cur.id].mod);
+ const row=(f,pad,label,n='')=>t.push(lk(f,`${esc(label)}<small>${n}</small>`,`data-row class="lk r ${sel==f.id?'on':''}" style="padding-left:${pad}px"`).replace('class="lk" ',''));
+ Object.keys(SUB).sort((a,b)=>SUB[b].lines-SUB[a].lines).forEach(s=>{row({t:'sub',id:s},12,(s==open?'▾ ':'▸ ')+nameOf(s),(SUB[s].lines/1000).toFixed(1)+'k');
+  if(s==open)SUB[s].mods.sort().forEach(m=>{row({t:'mod',id:m},24,modLabel(m,s),M[m].lines);
+   if(m==(cur.t=='sym'?S[cur.id].mod:cur.id))(TOP[m]||[]).forEach(k=>row({t:'sym',id:k},40,(S[k].kind=='class'?'◆ ':'ƒ ')+S[k].name))})});
+ tree.innerHTML=t.join('');tree.querySelector('.r.on')?.scrollIntoView({block:'nearest'})}
 
 // ---------- graph ----------
 
@@ -111,57 +122,78 @@ const STYLE=[{selector:'node',style:{'shape':'round-rectangle','background-color
    {selector:'node.ext',style:{'opacity':.55,'border-style':'dashed'}},
    {selector:'node.cls',style:{'background-color':'#24203a'}},
    {selector:'edge',style:{'transition-property':'opacity, line-color','transition-duration':220,'width':'data(w)','line-color':'#3a3f4a','target-arrow-color':'#3a3f4a','target-arrow-shape':'triangle','curve-style':'bezier','arrow-scale':.8,'label':'data(label)','font-size':9,'color':'#8a93a3','text-background-color':'#0a0b0d','text-background-opacity':1}},
-   {selector:'node.pr',style:{'border-color':'#ff9f43','border-width':3}},{selector:'node.tour',style:{'border-color':'#ffd479','border-width':3,'border-style':'solid','opacity':1}},{selector:'node.cdim',style:{'opacity':.25}},{selector:'edge.guess',style:{'line-style':'dashed','opacity':.6}},{selector:'.dim',style:{'opacity':.12}},{selector:'edge.hot',style:{'line-color':'#8aa6ff','target-arrow-color':'#8aa6ff','opacity':1}}].concat([
+   {selector:'node.pr',style:{'border-color':'#ff9f43','border-width':3}},{selector:'node.tour',style:{'border-color':'#ffd479','border-width':3,'border-style':'solid','opacity':1}},{selector:'node.cdim',style:{'opacity':.25}},{selector:'edge.guess',style:{'line-style':'dashed','opacity':.6}},{selector:'.dim',style:{'opacity':.12}},].concat([
  {selector:'node:parent',style:{'text-valign':'top','text-halign':'center','text-margin-y':-5,'background-color':'#111317','background-opacity':.92,'border-color':'#2a2d35','padding':'16px','font-size':13,'font-weight':'bold','color':'#aeb8c8'}},
  {selector:'node.file:parent',style:{'background-color':'#15171c','font-size':12}},
  {selector:'node.cls:parent',style:{'background-color':'#191626','font-size':12}},
  {selector:'node.area',style:{'font-size':12}},
  {selector:'node.sel',style:{'border-color':'#8aa6ff','border-width':3,'background-color':'#1d2650'}},
  {selector:'node.ctx',style:{'opacity':.4}},
- {selector:'edge.far',style:{'opacity':.06}},{selector:'edge.xb',style:{'opacity':.35}},
+ {selector:'edge.quiet',style:{'opacity':.25}},{selector:'edge.far',style:{'opacity':.06}},{selector:'edge.xb',style:{'opacity':.35}},
  {selector:'edge.sel',style:{'line-color':'#8aa6ff','target-arrow-color':'#8aa6ff','opacity':1,'z-index':9}},
- {selector:'edge.ghost',style:{'opacity':0,'events':'no'}}]);
+ {selector:'edge.hot',style:{'line-color':'#8aa6ff','target-arrow-color':'#8aa6ff','opacity':1}},{selector:'edge.ghost',style:{'opacity':0,'events':'no'}}]);
 
 // ---------- one continuous map: areas open into files, files into classes/functions, classes into methods ----------
-let cy;const A_='a:',M_='m:',S_='s:',F_='f:';
+let cy;const A_='a:',M_='m:',S_='s:',F_='f:',G_='g:',BIG=24;
 const owner=k=>S[k].cls&&S[S[k].mod+'.'+S[k].cls]?S[k].mod+'.'+S[k].cls:null;
-const TOP={},METH={};for(const k in S){const o=S[k].kind=='method'?owner(k):null;if(o)(METH[o]=METH[o]||[]).push(k);else(TOP[S[k].mod]=TOP[S[k].mod]||[]).push(k)}
-const BYFILE={};for(const m in TOP){const g={};for(const k of TOP[m])(g[S[k].file]=g[S[k].file]||[]).push(k);if(TOP[m].length>25&&Object.keys(g).length>1)BYFILE[m]=g}
+const TOP=dict(),METH=dict();for(const k in S){const o=S[k].kind=='method'?owner(k):null;if(o)(METH[o]=METH[o]||[]).push(k);else(TOP[S[k].mod]=TOP[S[k].mod]||[]).push(k)}
+const BYFILE=dict();for(const m in TOP){const g=dict();for(const k of TOP[m])(g[S[k].file]=g[S[k].file]||[]).push(k);if(TOP[m].length>25&&Object.keys(g).length>1)BYFILE[m]=g}
 const fileNode=(m,f)=>F_+m+'|'+f,base=f=>f.split('/').pop(),topOf=k=>owner(k)||k;
-function mapPath(f){if(f.t=='sub')return SUB[f.id].mods.length==1?[A_+f.id,M_+SUB[f.id].mods[0]]:[A_+f.id];
- if(f.t=='mod')return[A_+sub(f.id),M_+f.id,...(f.file?[fileNode(f.id,f.file)]:[])];
- if(f.t=='sym'){const s=S[f.id],p=[A_+sub(s.mod),M_+s.mod];if(BYFILE[s.mod])p.push(fileNode(s.mod,S[topOf(f.id)].file));if(METH[f.id])p.push(S_+f.id);else if(owner(f.id))p.push(S_+owner(f.id));return p}
+// An area with more than BIG files opens folder by folder: DIR[id]={area,parent,name,mods,kids}; KIDS[area or dir id] lists what it opens into.
+const DIR=dict(),KIDS=dict(),CHAIN=dict();
+const modLabel=(m,s)=>m.startsWith(s+'.')?m.slice(s.length+1):m==s?'(package)':m;
+for(const s of Object.keys(SUB)){const folder=m=>M[m].file.split('/').slice(0,-1);
+ const split=(mods,depth,key,chain)=>{const kids=KIDS[key]={dirs:[],mods:[]};
+  if(mods.length>BIG)for(;;){const by=dict(),loose=[];for(const m of mods){const p=folder(m);p.length>depth?(by[p[depth]]=by[p[depth]]||[]).push(m):loose.push(m)}
+   const names=Object.keys(by);if(names.length==1&&!loose.length){depth++;continue}
+   if(names.length){for(const n of names.sort()){const ms=by[n];if(ms.length==1){kids.mods.push(ms[0]);continue}
+     const id=s+'|'+folder(ms[0]).slice(0,depth+1).join('/');DIR[id]={area:s,name:n,mods:ms,path:folder(ms[0]).slice(0,depth+1).join('/')};kids.dirs.push(id);split(ms,depth+1,G_+id,[...chain,G_+id])}
+    mods=loose}break}
+  kids.mods.push(...mods);for(const m of kids.mods)CHAIN[m]=chain};
+ split(SUB[s].mods.slice(),0,A_+s,[A_+s])}
+for(const s of Object.keys(SUB)){const link=(key,chain)=>{for(const id of KIDS[key].dirs){DIR[id].chain=[...chain,G_+id];link(G_+id,DIR[id].chain)}};link(A_+s,[A_+s])}
+const modPath=m=>[...CHAIN[m],M_+m];
+function mapPath(f){if(f.t=='dir')return DIR[f.id].chain;if(f.t=='sub')return SUB[f.id].mods.length==1?[A_+f.id,M_+SUB[f.id].mods[0]]:[A_+f.id];
+ if(f.t=='mod')return[...modPath(f.id),...(f.file?[fileNode(f.id,f.file)]:[])];
+ if(f.t=='sym'){const s=S[f.id],p=modPath(s.mod);if(BYFILE[s.mod])p.push(fileNode(s.mod,S[topOf(f.id)].file));if(METH[f.id])p.push(S_+f.id);else if(owner(f.id))p.push(S_+owner(f.id));return p}
  return[]}
 function up(){const p=mapPath(cur);if(cur.t=='sym'&&!METH[cur.id])p.push('');p.pop();const l=p[p.length-1];
  if(!l||(l.startsWith(M_)&&SUB[sub(l.slice(2))].mods.length==1))return go({t:'root'});
- go(l.startsWith(F_)?{t:'mod',id:l.slice(2).split('|')[0],file:l.slice(2).split('|').slice(1).join('|')}:l.startsWith(A_)?{t:'sub',id:l.slice(2)}:l.startsWith(M_)?{t:'mod',id:l.slice(2)}:{t:'sym',id:l.slice(2)})}
+ go(l.startsWith(F_)?{t:'mod',id:l.slice(2).split('|')[0],file:l.slice(2).split('|').slice(1).join('|')}:l.startsWith(A_)?{t:'sub',id:l.slice(2)}:l.startsWith(G_)?{t:'dir',id:l.slice(2)}:l.startsWith(M_)?{t:'mod',id:l.slice(2)}:{t:'sym',id:l.slice(2)})}
 function mapEls(open){const hu=hideu.checked,nodes=[],par={};
  const node=(id,parent,label,f,cls)=>{nodes.push({data:{id,parent,label,f},classes:cls});par[id]=parent};
- for(const s of Object.keys(SUB).filter(s=>!(hu&&isUtil(s)))){const a=A_+s,name=s==D.pkg?'(top level)':AL(s);
+ for(const s of Object.keys(SUB).filter(s=>!(hu&&isUtil(s)))){const a=A_+s,name=nameOf(s);
   node(a,undefined,open.has(a)?name:`${name}\n${(SUB[s].doc||'').replace(/\.$/,'').slice(0,28)}`,{t:'sub',id:s},'area');
-  if(open.has(a))for(const m of SUB[s].mods.slice().sort()){const mm=M_+m;node(mm,a,fname(m),{t:'mod',id:m},'file');
+  const fill=(key,pp)=>{for(const id of KIDS[key].dirs){const g=G_+id,n=DIR[id].mods.length;node(g,pp,open.has(g)?DIR[id].name:`▸ ${DIR[id].name}/\n${n} files`,{t:'dir',id},'area');if(open.has(g))fill(g,g)}
+   for(const m of KIDS[key].mods.slice().sort())mod(m,pp)};
+  const mod=(m,pm)=>{const mm=M_+m;node(mm,pm,fname(m),{t:'mod',id:m},'file');
    const syms=(k,pp)=>{const c=S[k].kind=='class';node(S_+k,pp,(c?'◆ ':'ƒ ')+S[k].name,{t:'sym',id:k},c?'cls':'fn');
     if(open.has(S_+k))for(const x of METH[k]||[])node(S_+x,S_+k,'ƒ '+S[x].name,{t:'sym',id:x},'fn')};
    if(open.has(mm)){if(BYFILE[m])for(const [f,ks] of Object.entries(BYFILE[m]).sort()){const fn=fileNode(m,f);node(fn,mm,open.has(fn)?base(f):`${base(f)}\n${ks.length} items`,{t:'mod',id:m,file:f},'file');if(open.has(fn))ks.forEach(k=>syms(k,fn))}
-    else(TOP[m]||[]).forEach(k=>syms(k,mm))}}}
- const ids=new Set(nodes.map(n=>n.data.id)),w={};
- const repM=m=>open.has(A_+sub(m))?M_+m:A_+sub(m);
- const repS=k=>{const m=S[k].mod;if(!open.has(A_+sub(m)))return A_+sub(m);if(!open.has(M_+m))return M_+m;if(BYFILE[m]&&!open.has(fileNode(m,S[topOf(k)].file)))return fileNode(m,S[topOf(k)].file);const o=owner(k);return o&&!open.has(S_+o)?S_+o:S_+k};
- const add=(a,b,g)=>{if(a==b||!ids.has(a)||!ids.has(b)||open.has(a)||open.has(b))return;const k=a+'>'+b;w[k]=w[k]||{n:0,g:true};w[k].n++;if(!g)w[k].g=false};
+    else(TOP[m]||[]).forEach(k=>syms(k,mm))}};
+  if(open.has(a))fill(a,a)}
+ const ids=new Set(nodes.map(n=>n.data.id)),w=dict();
+ const repM=m=>CHAIN[m].find(x=>!open.has(x))||M_+m;
+ const repS=k=>{const m=S[k].mod,r=repM(m);if(!open.has(r))return r;if(BYFILE[m]&&!open.has(fileNode(m,S[topOf(k)].file)))return fileNode(m,S[topOf(k)].file);const o=owner(k);return o&&!open.has(S_+o)?S_+o:S_+k};
+ const add=(a,b,g)=>{if(a==b||!ids.has(a)||!ids.has(b)||open.has(a)||open.has(b))return;const k=a+'\n'+b;w[k]=w[k]||{n:0,g:true};w[k].n++;if(!g)w[k].g=false};
  for(const [a,bs] of Object.entries(D.imports))for(const b of bs)add(repM(a),repM(b),false);
  for(const [a,b,l,h] of D.calls)add(repS(a),repS(b),h=='name');
  const focus=[...open].pop(),inF=id=>{for(let x=id;x;x=par[x])if(x==focus)return true;return false};
- let es=Object.entries(w);if(es.length>150)es=es.filter(([k,v])=>v.n>=2||(focus&&k.split('>').some(inF)));
- const selId=cur.t=='sym'?S_+cur.id:null;
- const edges=es.map(([k,v])=>{const [a,b]=k.split('>');return{data:{id:k,source:a,target:b,w:Math.min(1+Math.log2(v.n),5)},classes:[v.g?'guess':'',a==selId||b==selId?'sel':'',!focus?'':inF(a)&&inF(b)?'':inF(a)||inF(b)?'xb':'far'].join(' ')}});
+ let es=Object.entries(w);if(es.length>150)es=es.filter(([k,v])=>v.n>=2||(focus&&k.split('\n').some(inF)));
+ const selId=cur.t=='sym'?S_+cur.id:null,busy=es.length>70;   // too many arrows to read at once: keep them faint until a box is selected or hovered
+ const edges=es.map(([k,v])=>{const [a,b]=k.split('\n');return{data:{id:k,source:a,target:b,w:Math.min(1+Math.log2(v.n),5)},classes:[v.g?'guess':'',a==selId||b==selId?'sel':busy?'quiet':'',!focus?'':inF(a)&&inF(b)?'':(inF(a)||inF(b))&&!busy?'xb':'far'].join(' ')}});
  const fed=new Set(edges.filter(e=>par[e.data.source]==par[e.data.target]).map(e=>e.data.target)),groups={};   // boxes nothing beside them points at share the top row: wrap them into a grid
  nodes.forEach(n=>{if(!open.has(n.data.id)&&!fed.has(n.data.id))(groups[n.data.parent||'']=groups[n.data.parent||'']||[]).push(n.data.id)});
  for(const g of Object.values(groups)){if(g.length<6)continue;const c=Math.max(3,Math.ceil(Math.sqrt(g.length*.8)));for(let i=c;i<g.length;i++)edges.push({data:{id:'g:'+g[i-c]+'>'+g[i],source:g[i-c],target:g[i],w:1},classes:'ghost'})}
  nodes.forEach(n=>{const id=n.data.id;n.classes+=(focus&&!inF(id)&&!open.has(id)?' ctx':'')+(id==selId?' sel':'')});
- return{nodes,edges,focus,par}}
-function nestLayout(par,open){const kids={},rel={};cy.nodes().forEach(n=>{const p=par[n.id()]||'';(kids[p]=kids[p]||[]).push(n.id())});
- const lay=c=>{const ks=kids[c]||[],size={};
+ QUIET=busy;return{nodes,edges,focus,par}}
+function nestLayout(par,open){const kids=dict(),rel=dict();cy.nodes().forEach(n=>{const p=par[n.id()]||'';(kids[p]=kids[p]||[]).push(n.id())});
+ const lay=c=>{const ks=kids[c]||[],size=dict();
   for(const k of ks){if(open.has(k)&&kids[k]){const s=lay(k);size[k]={w:s.w+32,h:s.h+54}}else{const d=cy.getElementById(k).layoutDimensions({nodeDimensionsIncludeLabels:true});size[k]={w:d.w,h:d.h}}}
+  if(ks.length>40){const cols=Math.ceil(Math.sqrt(ks.length*.55)),cw=[],rh=[];   // a long flat list: a grid reads better than layers
+   ks.forEach((k,i)=>{const c=i%cols,r=i/cols|0;cw[c]=Math.max(cw[c]||0,size[k].w);rh[r]=Math.max(rh[r]||0,size[k].h)});
+   const sum=(a,n)=>a.slice(0,n).reduce((t,v)=>t+v+22,0),W=sum(cw,cols)-22,H=sum(rh,rh.length)-22;
+   ks.forEach((k,i)=>{const x=i%cols,y=i/cols|0;rel[k]={x:sum(cw,x)+cw[x]/2-W/2,y:sum(rh,y)+rh[y]/2-H/2+(c?11:0)}});return{w:W,h:H}}
   const g=new dagre.graphlib.Graph();g.setGraph({rankdir:'TB',nodesep:22,ranksep:50,edgesep:8});g.setDefaultEdgeLabel(()=>({}));
   ks.forEach(k=>g.setNode(k,{width:size[k].w,height:size[k].h}));
   const up=x=>{while(x&&(par[x]||'')!==c)x=par[x];return x};   // an arrow into a box's child pulls on the box at this level
@@ -171,16 +203,17 @@ function nestLayout(par,open){const kids={},rel={};cy.nodes().forEach(n=>{const 
   ks.forEach(k=>{const n=g.node(k);rel[k]={x:n.x-(x1+x2)/2,y:n.y-(y1+y2)/2+(c?11:0)}});return{w:x2-x1,h:y2-y1}};
  lay('');const pos={},place=(c,ox,oy)=>(kids[c]||[]).forEach(k=>{const x=ox+rel[k].x,y=oy+rel[k].y;if(open.has(k)&&kids[k])place(k,x,y);else pos[k]={x,y}});
  place('',0,0);cy.nodes().filter(n=>n.isChildless()).forEach(n=>n.position(pos[n.id()]))}
-let BASEZ=1,BUSY=false,wpos=null,lastWheel=0,prevFocus=null;
+let QUIET=false,BASEZ=1,BUSY=false,wpos=null,lastWheel=0,prevFocus=null;
 const DUR=520,EASE='ease-out-cubic';
 // zoom past a threshold during a wheel/pinch gesture: out closes the innermost open box, in opens the box under the cursor
 function semanticZoom(){if(BUSY||!cy||Date.now()-lastWheel>250)return;const r=cy.zoom()/BASEZ;
  if(r<.65){if(cur.t!='root')up();return}
  if(r>1.55&&wpos){const n=cy.nodes().filter(n=>{if(!n.isChildless()||!n.data('f'))return false;const b=n.renderedBoundingBox();return wpos.x>=b.x1&&wpos.x<=b.x2&&wpos.y>=b.y1&&wpos.y<=b.y2})[0];
   if(n&&!(n.data('f').t=='sym'&&n.data('f').id==cur.id))go(n.data('f'))}}
-function freeW(){const c=document.getElementById('card');if(document.body.classList.contains('mini'))return cy.width();const w=document.body.classList.contains('wide')?Math.min(innerWidth*.46,780):400;return Math.max(cy.width()*.4,cy.width()-w-24)}
-function camFor(eles,pad){const bb=eles.boundingBox(),W=freeW(),H=cy.height();const z=Math.max(.03,Math.min(1.5,(W-2*pad)/bb.w,(H-2*pad)/bb.h));return{zoom:z,pan:{x:(W-z*(bb.x1+bb.x2))/2,y:(H-z*(bb.y1+bb.y2))/2}}}
-const restOpacity=e=>e.isNode()?(e.hasClass('ctx')?.4:1):e.hasClass('ghost')?0:e.hasClass('far')?.06:e.hasClass('xb')?.35:e.hasClass('guess')?.6:1;
+function freeW(){const c=document.getElementById('card');if(document.body.classList.contains('mini')||innerWidth<=760)return cy.width();const w=document.body.classList.contains('wide')?Math.min(innerWidth*.46,780):400;return Math.max(cy.width()*.4,cy.width()-w-24)}
+const freeH=()=>innerWidth<=760&&!document.body.classList.contains('mini')?cy.height()*.5:cy.height();
+function camFor(eles,pad){const bb=eles.boundingBox(),W=freeW(),H=freeH();const z=Math.max(.03,Math.min(1.5,(W-2*pad)/bb.w,(H-2*pad)/bb.h));return{zoom:z,pan:{x:(W-z*(bb.x1+bb.x2))/2,y:(H-z*(bb.y1+bb.y2))/2}}}
+const restOpacity=e=>e.isNode()?(e.hasClass('ctx')?.4:1):e.hasClass('ghost')?0:e.hasClass('quiet')&&!e.hasClass('far')?.25:e.hasClass('far')?.06:e.hasClass('xb')?.35:e.hasClass('guess')?.6:1;
 function settle(){BUSY=false;cy.userZoomingEnabled(true);cy.elements().removeStyle('opacity');miniSnap()}
 function mapView(){const open=new Set(mapPath(cur)),{nodes,edges,focus,par}=mapEls(open);const fresh=!cy;
  if(fresh){cy=cytoscape({container:document.getElementById('cy'),style:STYLE,wheelSensitivity:.22,minZoom:.03,maxZoom:3});
@@ -201,7 +234,7 @@ function mapView(){const open=new Set(mapPath(cur)),{nodes,edges,focus,par}=mapE
   nestLayout(par,open);
   if(anchor&&!fresh){const a=cy.getElementById(anchor).position(),dx=old[anchor].x-a.x,dy=old[anchor].y-a.y;   // the box being opened/closed stays put; neighbours make room
    leaves.forEach(n=>{const p=n.position();n.position({x:p.x+dx,y:p.y+dy})})}
-  const W=freeW(),H=cy.height();let cam=camFor(focus?cy.getElementById(focus):cy.elements(),focus?Math.min(W,H)*.14:30);
+  const W=freeW(),H=freeH();let cam=camFor(focus?cy.getElementById(focus):cy.elements(),focus?Math.min(W,H)*.14:30);
   const selN=cur.t=='sym'&&!METH[cur.id]?cy.getElementById(S_+cur.id):cy.collection(),minZ=selN.nonempty()?.9:.5;
   if(cam.zoom<minZ){const b=(selN.nonempty()?selN:focus?cy.getElementById(focus):cy.elements()).boundingBox();cam={zoom:minZ,pan:{x:W/2-minZ*(b.x1+b.x2)/2,y:H/2-minZ*(b.y1+b.y2)/2}}}
   BASEZ=cam.zoom;
@@ -219,66 +252,77 @@ function mapView(){const open=new Set(mapPath(cur)),{nodes,edges,focus,par}=mapE
  goneLeaves.forEach(n=>n.animate({position:into(n),style:{opacity:0}},{duration:200,easing:'ease-in-cubic'}));
  setTimeout(build,210)}
 
-function subEdges(){const c={};for(const [a,bs] of Object.entries(D.imports))for(const b of bs){const x=sub(a),y=sub(b);if(x!=y){const k=x+'|'+y;c[k]=(c[k]||0)+1}}return c}
-function startHere(){const c=subEdges(),n={};for(const [k,w] of Object.entries(c)){for(const x of k.split('|'))if(!isUtil(x)&&SUB[x].lines>=0.04*Object.values(SUB).reduce((t,v)=>t+v.lines,0))n[x]=(n[x]||0)+w}return Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,4)}
+function subEdges(){const c=dict();for(const [a,bs] of Object.entries(D.imports))for(const b of bs){const x=sub(a),y=sub(b);if(x!=y){const k=x+'\n'+y;c[k]=(c[k]||0)+1}}return c}
+function startHere(){const c=subEdges(),n=dict();for(const [k,w] of Object.entries(c)){for(const x of k.split('\n'))if(!isUtil(x)&&SUB[x].lines>=0.04*Object.values(SUB).reduce((t,v)=>t+v.lines,0))n[x]=(n[x]||0)+w}return Object.keys(n).sort((a,b)=>n[b]-n[a]).slice(0,4)}
+const title=()=>esc(D.name||D.pkg);
+const notices=()=>(D.unsupported?.length?`<div class="k">Not on the map, language not supported: ${esc(D.unsupported.slice(0,6).join(', '))}</div>`:'')+(D.skipped?.length?`<div class="k">Skipped: ${esc(D.skipped.slice(0,6).join(', '))}</div>`:'')+`<div class="k">Map made ${esc(D.date||'')}${D.sha?' from commit '+esc(D.sha.slice(0,7))+(D.dirty?' plus uncommitted changes':''):''}. Run the tool again to refresh it.</div>`+(AI?.stale?`<div id="stale">The summaries and walkthroughs were written${AI.revs.length?' at '+esc(AI.revs.join(', ')):''} for an earlier version of this code. Run again with --ai to update them.</div>`:'');
+const arrows=s=>s+(QUIET?' · many arrows, so they are faint: hover a box to see its own':'');
+const table=rows=>`<table>${rows.map(([a,b,c])=>`<tr><td>${a}</td><td>${esc(b)}</td><td class="n">${esc(c)}</td></tr>`).join('')}</table>`;
 function viewRoot(){
  hint('1 · Repo',`The whole of ${D.name||D.pkg}, split into areas`,`Each box is one area of the code (a top-level folder). An arrow means code in one area uses the other. <b style="display:inline">Click a box</b> to open it in place. Scroll to zoom: zooming in on a box opens it, zooming out closes it. Drag to move.`);
  legend.textContent='Subsystems · arrow = depends on (imports or calls) · click to open · hover to isolate';
- code.innerHTML=`<h2>${D.name||D.pkg}</h2><div class="k">${Object.entries(D.langs||{}).map(([l,n])=>l+' '+n).join(' · ')} files<br>${Object.keys(M).length} modules · ${Object.keys(S).length} symbols · ${D.calls.length} resolved calls</div>
- <h4>Good places to start</h4><div class="doc">The biggest, most connected areas: the core of the system.</div><div class="chips">${startHere().map(s=>`<a onclick='go({t:"sub",id:"${s}"})'>${s.replace(D.pkg+'.','')}</a>`).join('')}</div><h4>All areas</h4><table>${Object.keys(SUB).sort((a,b)=>SUB[b].lines-SUB[a].lines).map(s=>`<tr><td><a onclick='go({t:"sub",id:"${s}"})'>${s.replace(D.pkg+'.','')}</a></td><td>${esc(areaDoc(s).split(/(?<=\.)\s/)[0])}</td><td class="n">${SUB[s].lines}</td></tr>`).join('')}</table>`+rootExtras()}
+ code.innerHTML=`<h2>${title()}</h2><div class="k">${esc(Object.entries(D.langs||{}).map(([l,n])=>l+' '+n).join(' · '))} files<br>${Object.keys(M).length} modules · ${Object.keys(S).length} symbols · ${D.calls.length} resolved calls</div>${notices()}
+ <h4>Good places to start</h4><div class="doc">The biggest, most connected areas: the core of the system.</div><div class="chips">${startHere().map(s=>lk({t:'sub',id:s},esc(nameOf(s)))).join('')}</div><h4>All areas</h4>${table(Object.keys(SUB).sort((a,b)=>SUB[b].lines-SUB[a].lines).map(s=>[lk({t:'sub',id:s},esc(nameOf(s))),areaDoc(s).split(/(?<=\.)\s/)[0],SUB[s].lines]))}`+rootExtras()}
+const dirRows=key=>KIDS[key].dirs.map(id=>[lk({t:'dir',id},esc(DIR[id].name+'/')),DIR[id].mods.length+' files',DIR[id].mods.reduce((t,m)=>t+M[m].lines,0)]);
+const modRows=(mods,s)=>mods.slice().sort().map(m=>[lk({t:'mod',id:m},esc(modLabel(m,s))),fileDoc(m),M[m].lines]);
 
-function viewSub(s){const mods=SUB[s].mods;
- hint('2 · Area',`Inside ${s.replace(D.pkg+'.','')}`,`The area opened in place: the boxes inside it are its files. The faded boxes around it are the rest of the repo. <b style="display:inline">Click a file</b> to open it; click empty space to zoom out.`);legend.textContent='Files in '+s+' · faded = rest of the repo · arrows = imports and calls';
- code.innerHTML=`<h2>${s}</h2><div class="k">${mods.length} modules · ${SUB[s].lines} lines</div><div class="doc">${esc(areaDoc(s))}</div>${(AI?.areas?.[s]?.start_here||[]).length?`<h4>Read these first</h4><div class="chips">${AI.areas[s].start_here.map(k=>`<a onclick='go({t:"sym",id:"${k}"})'>${esc(short(k))}</a>`).join('')}</div>`:''}${notesBlock(NOTES.filter(n=>n.mod&&sub(n.mod)==s),'Design notes in this area')}
- <h4>Modules</h4><table>${mods.sort().map(m=>`<tr><td><a onclick='go({t:"mod",id:"${m}"})'>${m.slice(s.length)||'(package)'}</a></td><td>${esc(fileDoc(m))}</td><td class="n">${M[m].lines}</td></tr>`).join('')}</table>`}
+function viewSub(s){const mods=SUB[s].mods,dirs=dirRows(A_+s),start=AI?.areas?.[s]?.start_here||[];
+ hint('2 · Area',`Inside ${nameOf(s)}`,`The area opened in place: the boxes inside it are its files${dirs.length?' and folders':''}. The faded boxes around it are the rest of the repo. <b style="display:inline">Click a box</b> to open it; click empty space to zoom out.`);legend.textContent='Files in '+s+' · faded = rest of the repo · arrows = imports and calls';
+ code.innerHTML=`<h2>${esc(nameOf(s))}</h2><div class="k">${mods.length} modules · ${SUB[s].lines} lines</div><div class="doc">${esc(areaDoc(s))}</div>${start.length?`<h4>Read these first</h4><div class="chips">${start.map(k=>lk({t:'sym',id:k},esc(short(k)))).join('')}</div>`:''}${dirs.length?`<h4>Folders</h4>${table(dirs)}`:''}${notesBlock(NOTES.filter(n=>n.mod&&sub(n.mod)==s),'Design notes in this area')}
+ <h4>${dirs.length?'All modules':'Modules'}</h4>${table(modRows(mods,s))}`}
 
-function viewMod(m){const ff=cur.file&&BYFILE[m]?cur.file:null,top=ff?BYFILE[m][ff]:TOP[m]||[];
+function viewDir(id){const d=DIR[id],dirs=dirRows(G_+id),set=new Set(d.mods);
+ hint('2 · Folder',`Inside ${d.name}/`,`This area is large, so it opens folder by folder. <b style="display:inline">Click a box</b> to open it; click empty space to zoom out.`);legend.textContent='Files in '+d.path+' · faded = rest of the repo · arrows = imports and calls';
+ code.innerHTML=`<h2>${esc(d.name)}/</h2><div class="k">${esc(d.path)} · ${d.mods.length} modules · ${d.mods.reduce((t,m)=>t+M[m].lines,0)} lines</div>${dirs.length?`<h4>Folders</h4>${table(dirs)}`:''}${notesBlock(NOTES.filter(n=>set.has(n.mod)),'Design notes in this folder')}<h4>Modules</h4>${table(modRows(d.mods,d.area))}`}
+
+function viewMod(m){const ff=cur.file&&BYFILE[m]?cur.file:null,top=ff?BYFILE[m][ff]:TOP[m]||[],file=ff||M[m].file;
  hint('3 · File',`Inside ${fname(m)}`,`The file opened inside its area: each box is a class ◆ or function ƒ, arrows are calls. <b style="display:inline">Click a function</b> to read its code, or a class to open its methods. Click empty space to zoom out.`);legend.textContent='Classes ◆ and functions ƒ in '+m+' · arrows = calls';
- code.innerHTML=`<h2>${ff?base(ff):m}</h2><div class="k"><a href="${D.blob}${ff||M[m].file}" target="_blank">${ff||M[m].file} ↗</a>${ff?` · ${top.length} items`:` · ${M[m].lines} lines`}</div>${BYFILE[m]&&!ff?`<div class="doc">This package is large, so it opens file by file. Zoom into or click a file to see what it defines.</div>`:''}<div class="doc">${esc(fileDoc(m))}</div>${notesBlock(NOTES.filter(n=>n.mod==m&&(!ff||n.file==ff)),'Design notes in this file')}
- <h4>Contents</h4><table>${top.map(k=>`<tr><td><a onclick='go({t:"sym",id:"${k}"})'>${S[k].kind=='class'?'◆':'ƒ'} ${S[k].name}</a></td><td>${esc(S[k].doc)}</td><td class="n">L${S[k].line}</td></tr>`).join('')}</table>`}
+ code.innerHTML=`<h2>${esc(ff?base(ff):m)}</h2><div class="k">${srcLink(file,file)}${ff?` · ${top.length} items`:` · ${M[m].lines} lines`}</div>${BYFILE[m]&&!ff?`<div class="doc">This package is large, so it opens file by file. Zoom into or click a file to see what it defines.</div>`:''}<div class="doc">${esc(fileDoc(m))}</div>${notesBlock(NOTES.filter(n=>n.mod==m&&(!ff||n.file==ff)),'Design notes in this file')}
+ <h4>Contents</h4>${table(top.map(k=>[lk({t:'sym',id:k},(S[k].kind=='class'?'◆ ':'ƒ ')+esc(S[k].name)),S[k].doc,'L'+S[k].line]))}`}
 
 function viewSym(id){const s=S[id];
  const members=s.kind=='class'?Object.keys(S).filter(k=>S[k].mod==s.mod&&S[k].cls==s.name):[id];
  hint('4 · Code',short(id),`The blue box is this code, shown inside its file and area. Blue arrows are its calls in and out; dashed arrows are guesses (matched by name only). Read it in the right panel: <span style="background:#2b2f1c;padding:0 3px">highlighted lines</span> call something else; click the blue <span style="color:#7aa2ff">→ name</span> to follow.`);legend.textContent='Selected code in blue · blue arrows = its calls in and out';
- const callLines={};(s.kind=='class'?[]:out[id]||[]).forEach(([b,l])=>(callLines[l]=callLines[l]||[]).push(b));
+ const callLines=dict();(s.kind=='class'?[]:out[id]||[]).forEach(([b,l])=>(callLines[l]=callLines[l]||[]).push(b));
  const lines=s.src.split('\n');
- const nAt={};NOTES.filter(x=>x.sym&&(x.sym==id||members.includes(x.sym))).forEach(x=>(nAt[x.line]=nAt[x.line]||[]).push(x));const addL=new Set(members.flatMap(k=>prAdded()[k]||[]));
- const pre=lines.map((t,i)=>{const n=s.line+i;const c=callLines[n];let h;try{h=hljs.highlight(t,{language:HL[M[s.mod].lang]||'plaintext',ignoreIllegals:true}).value}catch(e){h=esc(t)}
-  return `<span class="ln ${c?'c':''} ${addL.has(n)?'add':''} ${cur.line==n?'fl':''}" id="L${n}"><i>${addL.has(n)?'+':''}${n}</i>${h}${(nAt[n]||[]).map(x=>`<span class="nc" style="background:${CAT[x.category]}" title="${esc(x.text)}" onclick="document.getElementById('nt${n}').scrollIntoView({block:'center'})">${esc(x.concept)}</span>`).join('')}${c?c.map(b=>`<a class="go" ${GUESS.has(id+'>'+b)?'style="opacity:.6" title="guessed by name only"':''} onclick='go({t:"sym",id:"${b}"})'>→ ${GUESS.has(id+'>'+b)?'?':''}${short(b)}</a>`).join(''):''}</span>`}).join('');
- const chip=k=>`<a onclick='go({t:"sym",id:"${k}"})' title="${k}">${short(k)}</a>`;
+ const nAt=dict();NOTES.filter(x=>x.sym&&(x.sym==id||members.includes(x.sym))).forEach(x=>(nAt[x.line]=nAt[x.line]||[]).push(x));const addL=new Set(members.flatMap(k=>prAdded()[k]||[]));
+ const pre=(s.kind=='class'?lines.slice(0,120):lines).map((t,i)=>{const n=s.line+i;const c=callLines[n];let h;try{h=hljs.highlight(t,{language:HL[M[s.mod].lang]||'plaintext',ignoreIllegals:true}).value}catch(e){h=esc(t)}
+  return `<span class="ln ${c?'c':''} ${addL.has(n)?'add':''} ${cur.line==n?'fl':''}" id="L${n}"><i>${addL.has(n)?'+':''}${n}</i>${h}${(nAt[n]||[]).map(x=>`<span class="nc" style="background:${CAT[x.category]}" title="${esc(x.text)}" data-note="${n}">${esc(x.concept)}</span>`).join('')}${c?c.map(b=>`${lk({t:'sym',id:b},'→ '+(GUESS.has(id+'>'+b)?'?':'')+esc(short(b)),GUESS.has(id+'>'+b)?'data-go style="opacity:.6" title="guessed by name only"':'data-go')}`).join(''):''}</span>`}).join('');
+ const chip=k=>lk({t:'sym',id:k},esc(short(k)),`title="${esc(k)}"`);
  const callers=[...new Set(members.flatMap(k=>(inc[k]||[]).map(([a])=>a)))].filter(a=>!members.includes(a));
  const callees=[...new Set(members.flatMap(k=>(out[k]||[]).map(([b])=>b)))].filter(b=>!members.includes(b));
- code.innerHTML=`<h2>${short(id)}</h2><div class="k">${s.kind} · <a onclick='go({t:"mod",id:"${s.mod}"})'>${s.mod}</a> · <a href="${D.blob}${s.file||M[s.mod].file}#L${s.line}-L${s.end}" target="_blank">L${s.line}–${s.end} ↗</a></div>
+ code.innerHTML=`<h2>${esc(short(id))}</h2><div class="k">${s.kind} · ${lk({t:'mod',id:s.mod},esc(s.mod))} · ${srcLink(s.file,`L${s.line}–${s.end}`,s.line,s.end)}</div>
  ${s.doc?`<div class="doc">${esc(s.doc)}</div>`:''}
  ${s.kind=='class'?`<h4>Methods</h4><div class="chips">${members.map(chip).join('')}</div>`:''}
  ${Object.values(nAt).flat().map(x=>`<div id="nt${x.line}">${noteCard(x)}</div>`).join('')?`<h4>Design notes in this code</h4>`+Object.values(nAt).flat().map(x=>`<div id="nt${x.line}">${noteCard(x)}</div>`).join(''):''}
  <h4>Called by (${callers.length})</h4><div class="chips">${callers.map(chip).join('')||'<span class="k">no resolved callers (may be called dynamically)</span>'}</div>
  <h4>Calls (${callees.length})</h4><div class="chips">${callees.map(chip).join('')||'<span class="k">none resolved</span>'}</div>
- <h4>Code ${s.kind=='class'&&lines.length>120?'(first 120 lines)':''}</h4><pre>${s.kind=='class'?pre.split('</span>').slice(0,120).join('</span>')+'</span>':pre}</pre>`}
+ <h4>Code ${s.kind=='class'&&lines.length>120?'(first 120 lines)':''}</h4><pre>${pre}</pre>`}
 
 let hintOff=false;function hint(lv,t,b){const h=document.getElementById('hint');h.style.display=hintOff?'none':'block';document.getElementById('graph').classList.toggle('h',!hintOff);h.innerHTML=`<span class="x" title="hide tips">✕</span><div class="lv">${lv}</div><b>${esc(t)}</b><p>${b}</p>`;h.querySelector('.x').onclick=()=>{hintOff=true;h.style.display='none';document.getElementById('graph').classList.remove('h');cy&&cy.resize()}}
 const C_=(lab,html)=>`<span class="c"><small>${lab}</small>${html}</span>`;
-function crumbs(){const p=[C_('repo',`<a onclick='go({t:"root"})'>${D.name||D.pkg}</a>`)];
- if(cur.t=='concept')p.push(C_('concept',cur.id));const m=cur.t=='sym'?S[cur.id].mod:cur.t=='mod'?cur.id:null;const s=cur.t=='sub'?cur.id:m?sub(m):null;
- if(s)p.push(C_('area',`<a onclick='go({t:"sub",id:"${s}"})'>${s.replace(D.pkg+'.','')}</a>`));
- if(m&&m!=s)p.push(C_('file',`<a onclick='go({t:"mod",id:"${m}"})'>${fname(m)}</a>`));
- const ff=cur.t=='mod'?cur.file:cur.t=='sym'&&BYFILE[m]?S[topOf(cur.id)].file:null;if(ff&&BYFILE[m])p.push(C_('file',`<a onclick='go({t:"mod",id:"${m}",file:"${ff}"})'>${base(ff)}</a>`));
- if(cur.t=='sym'){const x=S[cur.id];if(x.cls)p.push(C_('class',`<a onclick='go({t:"sym",id:"${x.mod}.${x.cls}"})'>${x.cls}</a>`));p.push(C_(x.kind,x.name))}
+function crumbs(){const p=[C_('repo',lk({t:'root'},title()))];
+ if(cur.t=='concept')p.push(C_('concept',esc(cur.id)));const m=cur.t=='sym'?S[cur.id].mod:cur.t=='mod'?cur.id:null,s=cur.t=='sub'?cur.id:cur.t=='dir'?DIR[cur.id].area:m?sub(m):null;
+ if(s)p.push(C_('area',lk({t:'sub',id:s},esc(nameOf(s)))));
+ for(const g of cur.t=='dir'?DIR[cur.id].chain:m?CHAIN[m]:[])if(g.startsWith(G_))p.push(C_('folder',lk({t:'dir',id:g.slice(2)},esc(DIR[g.slice(2)].name))));
+ if(m&&m!=s)p.push(C_('file',lk({t:'mod',id:m},esc(fname(m)))));
+ const ff=cur.t=='mod'?cur.file:cur.t=='sym'&&BYFILE[m]?S[topOf(cur.id)].file:null;if(ff&&BYFILE[m])p.push(C_('file',lk({t:'mod',id:m,file:ff},esc(base(ff)))));
+ if(cur.t=='sym'){const x=S[cur.id],c=x.mod+'.'+x.cls;if(x.cls)p.push(C_('class',S[c]?lk({t:'sym',id:c},esc(x.cls)):esc(x.cls)));p.push(C_(x.kind,esc(x.name)))}
  crumbsEl.innerHTML=p.join(' <span>›</span> ')}
 const crumbsEl=document.getElementById('crumbs');
-function rootExtras(){if(!AI)return '';const cnt={};NOTES.forEach(n=>cnt[n.category]=(cnt[n.category]||0)+1);
- return `<h4>Design concepts in this codebase</h4><div class="doc">Click one to see every place it is implemented.</div><div class="cchips">${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([c,k])=>`<a style="background:${CAT[c]}" onclick='go({t:"concept",id:"${c}"})'>${c} ${k}</a>`).join('')}</div>
- <h4>Walkthroughs</h4>${AI.tours.map(t=>`<div style="margin:4px 0"><a href="${tourUrl(t.id)}" target="_blank">${esc(t.title)} ↗</a><div class="k">${esc(t.question||'')}</div></div>`).join('')}
- <h4>Pull requests</h4>${AI.prs.filter(p=>AI.learn&&AI.learn[p.id]).map(p=>`<div style="margin:4px 0"><a href="${learnUrl(p.id)}" target="_blank">${p.label||'#'+p.number} ${esc(AI.learn[p.id].title)} ↗</a></div>`).join('')}
+function rootExtras(){if(!AI)return '';const cnt=dict();NOTES.forEach(n=>cnt[n.category]=(cnt[n.category]||0)+1);
+ return `<h4>Design concepts in this codebase</h4><div class="doc">Click one to see every place it is implemented.</div><div class="cchips">${Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([c,k])=>`${lk({t:'concept',id:c},`${c} ${k}`,`style="background:${CAT[c]}"`)}`).join('')}</div>
+ <h4>Walkthroughs</h4>${AI.tours.map(t=>`<div style="margin:4px 0"><a href="${esc(tourUrl(t.id))}" target="_blank">${esc(t.title)} ↗</a><div class="k">${esc(t.question||'')}</div></div>`).join('')}
+ ${AI.prs.length?'<h4>Pull requests and commits</h4>':''}${AI.prs.filter(p=>AI.learn&&AI.learn[p.id]).map(p=>`<div style="margin:4px 0"><a href="${esc(learnUrl(p.id))}" target="_blank">${esc(p.label||'#'+p.number)} ${esc(AI.learn[p.id].title)} ↗</a></div>`).join('')}
  <div class="k" style="margin-top:14px">AI layer: ${AI.stats.notes_verified} of ${AI.stats.notes_claimed} design notes passed the line check and are shown; the rest were dropped.</div>`}
 function viewConcept(c){const list=NOTES.filter(n=>n.category==c);const subs=new Set(list.map(n=>sub(n.mod)));
  hint('Concept',c,`Highlighted areas contain code that implements <b style="display:inline">${c}</b>. The list on the right links to each exact line.`);
- code.innerHTML=`<h2 style="color:${CAT[c]}">${c}</h2><div class="k">${list.length} places in ${D.pkg}</div>${list.map(noteCard).join('')}`}
+ code.innerHTML=`<h2 style="color:${CAT[c]}">${c}</h2><div class="k">${list.length} places in ${title()}</div>${list.map(noteCard).join('')}`}
 function decorate(){if(!cy)return;if(cur.t=='concept'){const subs=new Set(NOTES.filter(n=>n.category==cur.id).map(n=>sub(n.mod)));cy.nodes('.area').forEach(n=>n.addClass(subs.has(n.data('f').id)?'tour':'cdim'))}const ks=Object.keys(prAdded());
  cy.nodes().forEach(n=>{const f=n.data('f');if(ks.length&&touched(f,ks))n.addClass('pr')});
  if(cur.line){const el=document.getElementById('L'+cur.line);el&&el.scrollIntoView({block:'center'})}}
-function render(){code.scrollTop=0;document.body.classList.toggle('wide',cur.t=='sym'&&!wideOff);({root:viewRoot,concept:()=>viewConcept(cur.id),sub:()=>viewSub(cur.id),mod:()=>viewMod(cur.id),sym:()=>viewSym(cur.id)})[cur.t]();mapView();crumbs();setCard();drawTree();decorate();
- location.hash=encodeURIComponent(JSON.stringify(cur))}
+function render(){code.scrollTop=0;document.body.classList.toggle('wide',cur.t=='sym'&&!wideOff);({root:viewRoot,dir:()=>viewDir(cur.id),concept:()=>viewConcept(cur.id),sub:()=>viewSub(cur.id),mod:()=>viewMod(cur.id),sym:()=>viewSym(cur.id)})[cur.t]();mapView();legend.textContent=arrows(legend.textContent);crumbs();setCard();drawTree();decorate();
+ history.replaceState(null,'','#'+encodeURIComponent(JSON.stringify(cur)))}
 
 const learnUrl=id=>`learn-${id}.html`,tourUrl=id=>`tour-${id}.html`;
 // ---------- search ----------
@@ -286,21 +330,23 @@ const idx=[...Object.keys(S).map(k=>({k,t:'sym',lab:short(k),sub:S[k].mod,s:(sho
 let hits=[],sel=0;
 q.oninput=()=>{const v=q.value.toLowerCase().trim();if(!v){res.style.display='none';return}
  const terms=v.split(/\s+/);hits=idx.filter(x=>terms.every(t=>x.s.includes(t))).sort((a,b)=>(a.lab.toLowerCase().startsWith(terms[0])?0:1)-(b.lab.toLowerCase().startsWith(terms[0])?0:1)||a.lab.length-b.lab.length).slice(0,40);sel=0;show()};
-function show(){res.style.display=hits.length?'block':'none';res.innerHTML=hits.map((h,i)=>`<div class="${i==sel?'on':''}" data-i="${i}">${h.lab} <small>${h.sub}</small></div>`).join('');
+function show(){res.style.display=hits.length?'block':'none';res.innerHTML=hits.map((h,i)=>`<div class="${i==sel?'on':''}" data-i="${i}">${esc(h.lab)} <small>${esc(h.sub)}</small></div>`).join('');
  res.querySelectorAll('div').forEach(d=>d.onmousedown=()=>pick(+d.dataset.i))}
 function pick(i){const h=hits[i];res.style.display='none';q.value='';q.blur();go({t:h.t,id:h.k})}
 q.onkeydown=e=>{if(e.key=='ArrowDown'){sel=Math.min(sel+1,hits.length-1);show();e.preventDefault()}else if(e.key=='ArrowUp'){sel=Math.max(sel-1,0);show();e.preventDefault()}else if(e.key=='Enter'&&hits.length)pick(sel);else if(e.key=='Escape'){res.style.display='none';q.blur()}};
 q.onblur=()=>setTimeout(()=>res.style.display='none',150);
 document.addEventListener('keydown',e=>{if(e.key=='/'&&document.activeElement!==q){e.preventDefault();q.focus()}if(e.altKey&&e.key=='ArrowLeft')back.click()});
-let start={t:'root'};try{if(location.hash)start=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch(e){}
-gbtn.onclick=e=>{if(!AI){alert('No AI layer in this build');return}const r=gbtn.getBoundingClientRect();gmenu.style.left=r.left+'px';gmenu.style.display=gmenu.style.display=='block'?'none':'block';
- gmenu.innerHTML='<div class="hd">Walkthroughs</div>'+AI.tours.map(t=>`<div onclick='window.open(tourUrl("${t.id}"))'>${esc(t.title)} ↗<small>${esc(t.question||'')}</small></div>`).join('')+(AI.learn?'<div class="hd">Pull requests & commits</div>'+Object.entries(AI.learn).map(([id,L])=>`<div onclick='window.open(learnUrl("${id}"))'>${esc(L.title)} ↗<small>${esc((AI.prs.find(p=>p.id==id)||{}).label||'')}</small></div>`).join(''):'')};
+const start=readHash();if(!AI)gbtn.style.display='none';
+gbtn.onclick=()=>{const r=gbtn.getBoundingClientRect();gmenu.style.left=Math.max(8,Math.min(r.left,innerWidth-450))+'px';gmenu.style.display=gmenu.style.display=='block'?'none':'block';
+ const item=(url,t,small)=>`<a class="mi" href="${esc(url)}" target="_blank">${esc(t)} ↗<small>${esc(small||'')}</small></a>`;
+ gmenu.innerHTML=(AI.tours.length?'<div class="hd">Walkthroughs</div>':'')+AI.tours.map(t=>item(tourUrl(t.id),t.title,t.question)).join('')+(AI.prs.length?'<div class="hd">Pull requests & commits</div>':'')+AI.prs.filter(p=>AI.learn[p.id]).map(p=>item(learnUrl(p.id),AI.learn[p.id].title,p.label)).join('')};
+code.addEventListener('click',e=>{const n=e.target.closest('[data-note]');if(n)document.getElementById('nt'+n.dataset.note)?.scrollIntoView({block:'center'})});
 const W=startHere()[0]||Object.keys(SUB)[0];
 const RQ=W&&SUB[W].mods.slice().sort((a,b)=>M[b].lines-M[a].lines)[0];
 const deg=k=>(out[k]||[]).length+(inc[k]||[]).length;
 const OA=RQ&&Object.keys(S).filter(k=>S[k].mod==RQ&&S[k].kind!='class').sort((a,b)=>deg(b)-deg(a))[0];
 const TOUR=[
- {f:{t:'root'},el:'#cy',tx:`This is <b>${D.name||D.pkg}</b> drawn as a map. Each box is an <b>area</b> of the code (a folder). An arrow means "uses".`},
+ {f:{t:'root'},el:'#cy',tx:`This is <b>${title()}</b> drawn as a map. Each box is an <b>area</b> of the code (a folder). An arrow means "uses".`},
  {el:'#treebtn',tx:'The same areas as a list, hidden to give the map room. Open it here or press <b>[</b>. The number is lines of code, so you can see what\'s big.'},
  {el:'#card',tx:'Details for whatever you selected. It widens when you open a function so you can read the code. <b>Esc</b> or <b>–</b> tucks it away; <b>⤢</b> toggles the width.'},
  {el:'#q',tx:'Already know a name? Press <b>/</b> and type it to jump straight there.'},
@@ -309,9 +355,9 @@ const TOUR=[
  {f:{t:'sym',id:OA},el:'#cy',tx:`One function: <b>${OA?esc(short(OA)):''}</b>.`+' It is highlighted in blue inside its file; blue arrows are its calls in and out. Scroll to zoom, drag to move.'},
  {el:'#code pre',tx:'The real code. <b>Highlighted lines</b> call another function: click the blue <b>→ name</b> tag to follow it.'},
  {el:'#crumbs',tx:'Your path: repo › area › file › code. Click any part to go back up, or use the ← → buttons.'},
- {el:'#gbtn',tx:'<b>Walkthroughs</b> open a page that follows a real flow (for example, how a request is handled) step by step. <b>Pull requests</b> open a design page explaining what a change does, its patterns and its decisions.'},
+ {el:'#gbtn',ai:1,tx:'<b>Walkthroughs</b> open a page that follows a real flow (for example, how a request is handled) step by step. <b>Pull requests</b> open a design page explaining what a change does, its patterns and its decisions.'},
  {f:{t:'root'},el:'#tourbtn',tx:'That\'s it. You can replay this anytime here. Start by clicking an area you care about.'},
-].filter(st=>!st.f||st.f.t=='root'||(st.f.t=='sub'&&SUB[st.f.id])||(st.f.t=='mod'&&M[st.f.id])||(st.f.t=='sym'&&S[st.f.id]));
+].filter(st=>(!st.ai||AI)&&(!st.f||st.f.t=='root'||(st.f.t=='sub'&&SUB[st.f.id])||(st.f.t=='mod'&&M[st.f.id])||(st.f.t=='sym'&&S[st.f.id])));
 let ti=-1;
 function tourShow(){document.querySelectorAll('.spot').forEach(e=>e.classList.remove('spot'));const st=TOUR[ti];if(!st){tour.style.display='none';dim.style.display='none';localStorage.seenTour=1;return}
  if(st.f)go(st.f);setTimeout(()=>{const el=document.querySelector(st.el);const tgt=st.el=='#cy'?document.getElementById('graph'):el;tgt.classList.add('spot');dim.style.display='block';
@@ -322,7 +368,7 @@ function tourShow(){document.querySelectorAll('.spot').forEach(e=>e.classList.re
 tourbtn.onclick=()=>{ti=0;tourShow()};
 document.addEventListener('keydown',e=>{if(e.key=='?'&&document.activeElement!==q)tourbtn.click()});
 let wideOff=false;
-const setCard=()=>{cardt.textContent=cur.t=='root'?(D.name||D.pkg):cur.t=='sub'?AL(cur.id):cur.t=='mod'?(cur.file?base(cur.file):fname(cur.id)):cur.t=='sym'?short(cur.id):cur.id;cardmin.textContent=document.body.classList.contains('mini')?'+':'–'};
+const setCard=()=>{cardt.textContent=cur.t=='root'?(D.name||D.pkg):cur.t=='sub'?nameOf(cur.id):cur.t=='dir'?DIR[cur.id].name+'/':cur.t=='mod'?(cur.file?base(cur.file):fname(cur.id)):cur.t=='sym'?short(cur.id):cur.id;cardmin.textContent=document.body.classList.contains('mini')?'+':'–'};
 const reframe=()=>setTimeout(()=>{if(cy){cy.resize();mapView()}},280);
 cardmin.onclick=e=>{e.stopPropagation();document.body.classList.toggle('mini');setCard();reframe()};
 cardbar.onclick=()=>{if(document.body.classList.contains('mini'))cardmin.click()};

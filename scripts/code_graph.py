@@ -6,21 +6,24 @@ Imports are read from any node whose type mentions import/export/use and resolve
 import path against file paths (suffix match), so no tsconfig/go.mod/Maven-specific resolver is needed.
 
 Output shape (graph.json), consumed by explore_template.html and gen_ai.py:
-  name, pkg, blob, langs{lang: files}
+  name, pkg, blob, sha, prefix, dirty, date, langs{lang: files}, skipped[str], unsupported[str]
   modules{id: {file, files?, doc, lines, lang, area, is_pkg}}
   subsystems{area: {mods, lines, doc, is_pkg}}
   symbols{id: {kind, mod, file, name, cls, line, end, doc, src, bases}}
   calls[[caller, callee, line, how]]   how = scope | import | receiver | name (unique-name fallback)
   imports{mod: [mod]}
 
-usage: code_graph.py <repo_root> <github_blob_base> <out.graph.json>
+usage: code_graph.py <repo_root> <out.graph.json> [info json from target.describe()]
 """
-import importlib, json, os, re, sys
-from collections import defaultdict
+import datetime, importlib, json, os, re, sys
+from collections import Counter, defaultdict
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from target import git, inside
 import tree_sitter as T
 
-repo, blob, out = sys.argv[1:4]
+repo, out = sys.argv[1:3]
 repo = os.path.abspath(repo)
+INFO = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = json.load(open(os.path.join(HERE, 'languages.json')))
 
@@ -30,7 +33,7 @@ SKIP_DIRS = {'.git', 'node_modules', 'vendor', 'dist', 'build', 'out', 'target',
 # Helper folders: skipped only when the rest of the repo holds more code than they do (a tool's code may live in scripts/).
 SOFT_DIRS = {'scripts', 'benchmarks', 'bench', 'examples', 'example'}
 SKIP_FILE = re.compile(r'(_test\.\w+|\.test\.\w+|\.spec\.\w+|Test\.java|Tests\.java|\.d\.ts|\.min\.js|^test_.*\.py|^conftest\.py|^setup\.py)$')
-SELF_NAMES = {'self', 'this', 'cls', 'me', 'super'}
+SELF_NAMES = {'self', 'this', 'cls', 'me', 'super', 'Self'}
 COMMON_NAMES = {'get', 'set', 'run', 'add', 'map', 'call', 'apply', 'init', 'new', 'close', 'open', 'read', 'write', 'send',
                 'start', 'stop', 'update', 'delete', 'remove', 'list', 'load', 'save', 'build', 'create', 'parse',
                 'format', 'validate', 'handle', 'process', 'render', 'reset', 'clear', 'next', 'join', 'emit',
@@ -68,6 +71,10 @@ def load_query(lang, pkgs):
     return T.Query(lang, '\n'.join(good)) if good else None
 
 
+def own_query(lang, c):
+    return T.Query(lang, c['extra_tags']) if c.get('extra_tags') else None
+
+
 LANGS = {}
 for name, c in CONF.items():
     try:
@@ -75,22 +82,67 @@ for name, c in CONF.items():
     except ImportError:
         continue
     lang = T.Language(getattr(mod, c.get('fn', 'language'))())
-    LANGS[name] = dict(c, lang=lang, parser=T.Parser(lang), query=load_query(lang, c.get('tags', [c['grammar']])))
+    LANGS[name] = dict(c, lang=lang, parser=T.Parser(lang), query=load_query(lang, c.get('tags', [c['grammar']])), extra=own_query(lang, c))
 EXT2LANG = {e: l for l, c in LANGS.items() for e in c['ext']}
 
 # ---------------------------------------------------------------- files, source root, areas
-files, soft = [], []
-for d, dirs, fs in os.walk(repo):
-    dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and not x.startswith('.'))
-    in_soft = any(part in SOFT_DIRS for part in os.path.relpath(d, repo).split(os.sep))
-    for f in sorted(fs):
-        if os.path.splitext(f)[1] in EXT2LANG and not SKIP_FILE.search(f):
-            (soft if in_soft else files).append(os.path.relpath(os.path.join(d, f), repo))
-if len(soft) > len(files):
+def listing():
+    """Files git tracks or would track, so .gitignore is honoured. Outside git: every file."""
+    names = [f for f in git('ls-files', '-z', '-co', '--exclude-standard', cwd=repo, check=False).split('\0') if f]
+    if names:
+        return sorted(set(names))
+    found = []
+    for d, dirs, fs in os.walk(repo):
+        dirs[:] = [x for x in dirs if x not in SKIP_DIRS and not x.startswith('.')]
+        found += [os.path.relpath(os.path.join(d, f), repo) for f in fs]
+    return sorted(found)
+
+
+# Languages people are likely to ask about, named so the message is useful; anything listed in languages.json is supported.
+OTHER = {'.rb': 'Ruby', '.php': 'PHP', '.cs': 'C#', '.kt': 'Kotlin', '.swift': 'Swift', '.c': 'C', '.h': 'C/C++ headers', '.cc': 'C++',
+         '.cpp': 'C++', '.hpp': 'C++', '.scala': 'Scala', '.ex': 'Elixir', '.exs': 'Elixir', '.erl': 'Erlang', '.hs': 'Haskell',
+         '.lua': 'Lua', '.pl': 'Perl', '.pm': 'Perl', '.r': 'R', '.dart': 'Dart', '.vue': 'Vue', '.svelte': 'Svelte', '.zig': 'Zig',
+         '.ml': 'OCaml', '.clj': 'Clojure', '.m': 'Objective-C', '.sh': 'Shell', '.jl': 'Julia', '.sol': 'Solidity', '.groovy': 'Groovy'}
+files, soft, text, skipped, other = [], [], {}, Counter(), Counter()
+for f in listing():
+    ext, dirs = os.path.splitext(f)[1].lower(), f.split('/')[:-1]
+    if ext not in EXT2LANG and ext not in OTHER:
+        continue
+    why = next((d + '/' for d in dirs if d in SKIP_DIRS or d.startswith('.')), None)
+    if not why and SKIP_FILE.search(os.path.basename(f)):
+        why = 'test and generated files'
+    if ext in OTHER and ext not in EXT2LANG:
+        other[OTHER[ext]] += not why
+        continue
+    if why:
+        skipped[why] += 1
+        continue
+    path = os.path.join(repo, f)
+    if not inside(repo, path) or not os.path.isfile(path):  # dangling links, links out of the repository, deleted files
+        skipped['links and missing files'] += os.path.islink(path)
+        continue
+    try:
+        with open(path, encoding='utf-8', errors='replace') as h:
+            text[f] = h.read()
+    except OSError:
+        skipped['unreadable files'] += 1
+        continue
+    (soft if any(d in SOFT_DIRS for d in dirs) else files).append(f)
+if sum(len(text[f]) for f in soft) > sum(len(text[f]) for f in files):
     files += soft
-text = {f: open(os.path.join(repo, f), encoding='utf-8', errors='replace').read() for f in files}
+else:
+    for f in soft:
+        skipped[next(d for d in f.split('/') if d in SOFT_DIRS) + '/'] += 1
+other = Counter({k: n for k, n in other.items() if n})
+SKIPPED = [f'{k} ({n})' for k, n in skipped.most_common() if n]
+OTHERS = [f'{k} ({n})' for k, n in other.most_common()]
+if not files:
+    print(f'error: no code to map in {repo}\n'
+          f'  found: {", ".join(OTHERS) or "no source files"}' + (f'; skipped: {", ".join(SKIPPED)}' if SKIPPED else '') +
+          f'\n  supported: {", ".join(LANGS)}', file=sys.stderr)
+    sys.exit(2)
 nlines = {f: text[f].count('\n') + 1 for f in files}
-lang_of = lambda f: EXT2LANG[os.path.splitext(f)[1]]
+lang_of = lambda f: EXT2LANG[os.path.splitext(f)[1].lower()]
 dotted = lambda p: p.strip('/').replace('/', '.')
 
 
@@ -116,7 +168,6 @@ def src_root():
 
 
 ROOT = src_root()
-files = [f for f in files if f.startswith(ROOT)]
 PKG = dotted(ROOT) or os.path.basename(repo)
 
 
@@ -131,8 +182,8 @@ def mod_id(f):
 
 
 def balanced_areas(max_share=0.3, max_rounds=40, max_areas=20):
-    rel = {f: f[len(ROOT):].split('/')[:-1] for f in files}
-    total = sum(nlines[f] for f in files) or 1
+    rel = {f: f[len(ROOT):].split('/')[:-1] for f in files if f.startswith(ROOT)}
+    total = sum(nlines[f] for f in rel) or 1
     prefix = {f: tuple(parts[:1]) for f, parts in rel.items()}
     for _ in range(max_rounds):
         size = defaultdict(int)
@@ -159,6 +210,13 @@ def balanced_areas(max_share=0.3, max_rounds=40, max_areas=20):
         c = LANGS[lang_of(f)]
         own = not p and c.get('module') != 'dir' and nlines[f] >= 0.02 * total and stem not in c.get('index', [])
         res[f] = '.'.join(base + ([stem] if own else list(p))) or PKG
+    at = ROOT.split('/')[:-1]
+    for f in files:                                        # code beside the main folder: one area per folder next to it
+        if f not in res:
+            d, n = f.split('/')[:-1], 0
+            while n < len(d) and n < len(at) and d[n] == at[n]:
+                n += 1
+            res[f] = '.'.join(d[:n + 1]) or '(repo root)'
     return res
 
 
@@ -174,7 +232,7 @@ def walk(n):
 
 
 def clean_doc(raw):
-    raw = re.sub(r'^\s*(/\*\*?|\*/|\*|//+|#|"""|\'\'\'|")\s?', '', raw, flags=re.M)
+    raw = re.sub(r'^\s*(/\*[*!]?|\*/|\*|//+|#|"""|\'\'\'|")\s?', '', raw, flags=re.M)
     raw = raw.strip().strip('"\'')
     return next((l.strip() for l in raw.split('\n') if l.strip() and not l.strip().startswith('@')), '')[:200]
 
@@ -209,6 +267,7 @@ class FileInfo:
         s.imports = []   # dict(spec, names, star)
         s.imported_names = set()
         s.doc = ''
+        s.owners, s.default = [], None
 
 
 def extract(fi):
@@ -222,7 +281,19 @@ def extract(fi):
             root.named_children and root.named_children[0].named_children and 'string' in root.named_children[0].named_children[0].type
             and root.named_children[0].type == 'expression_statement'):
         fi.doc = clean_doc(root.named_children[0].text.decode('utf-8', 'replace'))
-    owners = []   # (start, end, name) of class-like nodes and impl blocks
+    for _, cap in T.QueryCursor(c['extra']).matches(root) if c['extra'] else []:
+        for n in cap.get('owner', []):                     # impl Trait for Type: the methods belong to Type
+            fi.owners.append((n.start_byte, n.end_byte, cap['name'][0].text.decode()))
+        for n in cap.get('call', []):
+            nm, path = cap['name'][0], cap['path'][0]
+            fi.refs.append(dict(name=nm.text.decode(), recv=re.split(r'::|\.|<', path.text.decode().split('::<')[0])[-1] or '<expr>',
+                                path=path.text.decode(), line=nm.start_point[0] + 1, byte=nm.start_byte))
+        for n in cap.get('default', []):                   # module.exports = name
+            fi.default = n.text.decode()
+        for n in cap.get('require', []):
+            fi.imports.append(read_require(n, cap['spec'][0].text.decode().strip('\'"`')))
+            fi.imported_names.update(fi.imports[-1]['names'] or fi.imports[-1]['aliases'])
+    owners = fi.owners   # (start, end, name) of class-like nodes and impl blocks
     if c['query'] is not None:
         for _, cap in T.QueryCursor(c['query']).matches(root):
             names = cap.get('name', [])
@@ -276,6 +347,11 @@ def extract(fi):
             if len(top_strings(n)) >= 2:                # import block holding several imports: read each one
                 stack.extend(n.children)
                 continue
+            if c.get('use_tree'):
+                for imp in read_use(n.text.decode('utf-8', 'replace')):
+                    fi.imports.append(imp)
+                    fi.imported_names.update(imp['names'] or imp['aliases'])
+                continue
             imp = read_import(n)
             if imp:
                 fi.imports.append(imp)
@@ -283,6 +359,69 @@ def extract(fi):
             if not n.type.startswith('export') or imp:
                 continue
         stack.extend(n.children)
+
+
+def read_require(call, spec):
+    """`const x = require('./y')`, `const {a, b: c} = require('./y')`, `const z = require('./y').z`."""
+    imp, p, member = dict(spec=spec, names=[], star=False, aliases={}), call.parent, None
+    if p is not None and p.type == 'member_expression':
+        member, p = p.child_by_field_name('property').text.decode(), p.parent
+    target = p and (p.child_by_field_name('name') if p.type == 'variable_declarator' else
+                    p.child_by_field_name('left') if p.type == 'assignment_expression' else None)
+    if target is None:
+        imp['aliases']['(require)'] = '*'                  # used in place: a dependency, but it binds no name
+    elif target.type == 'identifier':
+        imp['aliases'][target.text.decode()] = member or '*'
+        if member == target.text.decode():
+            imp['aliases'], imp['names'] = {}, [member]
+    elif target.type == 'object_pattern':
+        for x in target.named_children:
+            if x.type == 'shorthand_property_identifier_pattern':
+                imp['names'].append(x.text.decode())
+            elif x.type == 'pair_pattern':
+                imp['aliases'][x.child_by_field_name('value').text.decode()] = x.child_by_field_name('key').text.decode()
+    else:
+        imp['aliases']['(require)'] = '*'
+    return imp
+
+
+def read_use(src):
+    """Expand a nested `use a::{b::{self, C}, d as e, f::*};` into one import per leaf."""
+    src = re.sub(r'//[^\n]*|/\*.*?\*/', '', src, flags=re.S)
+    m = re.search(r'\buse\s+(.*?);?\s*$', src, re.S)
+    res = []
+
+    def expand(prefix, t):
+        t = t.strip()
+        if not t:
+            return
+        head, brace, rest = t.partition('{')
+        if brace:
+            depth, part = 0, ''
+            for ch in rest.rsplit('}', 1)[0] + ',':
+                if ch == ',' and depth == 0:
+                    expand(prefix + [x for x in re.split(r'\s*::\s*', head.strip()) if x], part)
+                    part = ''
+                    continue
+                depth += (ch == '{') - (ch == '}')
+                part += ch
+            return
+        path, _, alias = t.partition(' as ')
+        segs = prefix + [x.strip() for x in path.split('::') if x.strip()]
+        leaf = segs.pop() if segs else ''
+        if leaf == 'self' and segs:
+            leaf = segs.pop()
+        if leaf == '*':
+            res.append(dict(spec='::'.join(segs), names=[], star=True, aliases={'*': '*'}))
+        elif not segs:
+            res.append(dict(spec=leaf, names=[], star=False, aliases={alias.strip() or leaf: '*'}))
+        elif alias:
+            res.append(dict(spec='::'.join(segs), names=[], star=False, aliases={alias.strip(): leaf}))
+        else:
+            res.append(dict(spec='::'.join(segs), names=[leaf], star=False, aliases={}))
+    if m:
+        expand([], m.group(1))
+    return res
 
 
 def top_strings(n):
@@ -418,7 +557,63 @@ def match_module(segs, fi, learn=False):
     return None
 
 
+def package_roots():
+    """Name of each package in the repository -> its root module, read from the manifest named in languages.json."""
+    roots = {}
+    for conf in {c['package_file']: c for c in LANGS.values() if c.get('package_file')}.values():
+        dirs = {os.path.dirname(f) for f in files if EXT2LANG[os.path.splitext(f)[1].lower()] in LANGS and LANGS[lang_of(f)] is conf}
+        seen = set()
+        for d in sorted(dirs):
+            while d not in seen:
+                seen.add(d)
+                p = os.path.join(repo, d, conf['package_file'])
+                if inside(repo, p) and os.path.isfile(p):
+                    m = re.search(r'^\s*name\s*=\s*"([^"]+)"', open(p, encoding='utf-8', errors='replace').read(), re.M)
+                    root = next((r for r in (dotted(os.path.join(d, x)) for x in conf['package_root']) if r in modules), None)
+                    if m and root:
+                        roots[m.group(1).replace('-', '_')] = (root, d)
+                d = os.path.dirname(d)
+    return roots
+
+
+def resolve_use(spec, fi):
+    """crate::a::b, super::a, self::a, other_package::a -> the module that holds the last part that is a module."""
+    segs = spec.split('::')
+    home = max(((d, r) for r, d in PACKAGES.values() if fi.file.startswith(d + '/' if d else '')), key=lambda x: len(x[0]), default=None)
+    first, rest = segs[0], segs[1:]
+    if first == 'crate':
+        here = home and home[1]
+    elif first in ('self', 'super'):
+        here = fi.mod
+        while first == 'super' or first == 'self':
+            if first == 'super':
+                here = here.rpartition('.')[0]
+            first, rest = (rest[0], rest[1:]) if rest and rest[0] == 'super' else ('', rest)
+    elif first in PACKAGES:
+        here = PACKAGES[first][0]
+    elif f'{fi.mod}.{first}' in modules:                   # a child module named without self::
+        here, rest = fi.mod, segs
+    else:
+        return None
+    if not here:
+        return None
+    base = modules[here]['file'].rsplit('/', 1)[0] if here in modules and here in {r for r, _ in PACKAGES.values()} else None
+    at = dotted(base) if base is not None else here        # a package root (src/main.rs) has its modules beside it
+    best = here
+    for x in rest:
+        at = f'{at}.{x}' if at else x
+        if at not in modules:
+            break
+        best = at
+    return best if best in modules else None
+
+
+PACKAGES = package_roots()
+
+
 def resolve_spec(spec, fi, learn=False):
+    if LANGS[fi.lang].get('use_tree'):
+        return resolve_use(spec, fi)
     if spec.startswith('.'):
         if '/' in spec:                                   # ./x, ../x/y
             base = os.path.normpath(os.path.join(os.path.dirname(fi.file), spec))
@@ -497,6 +692,14 @@ def lookup(mod, name, depth=0):
     return None
 
 
+def default_of(mod):
+    """What calling the module itself means: the function or class it exports as a whole."""
+    for fi in mod_files.get(mod, []):
+        if fi.default and f'{mod}.{fi.default}' in symbols:
+            return f'{mod}.{fi.default}'
+    return None
+
+
 def resolve_name(fi, name):
     if f'{fi.mod}.{name}' in symbols:
         return f'{fi.mod}.{name}', 'scope'
@@ -505,7 +708,7 @@ def resolve_name(fi, name):
         r = lookup(v[1], v[2])
         return (r, 'import') if r else (None, None)
     if v and v[0] == 'mod':
-        r = lookup(v[1], name)                            # Java: import a.b.Foo; Foo(...) / Foo.x
+        r = lookup(v[1], name) or default_of(v[1])        # Java: import a.b.Foo; Foo(...) / Foo.x
         return (r, 'import') if r else (None, None)
     if LANGS[fi.lang].get('namespace') == 'dir' or LANGS[fi.lang].get('module') == 'dir':
         r = sibling_names.get((os.path.dirname(fi.file), name))  # same package: visible without import
@@ -627,8 +830,13 @@ for fi in infos:
                 tgt, how = method_of(cls_id, name), 'receiver'
         elif (recv in SELF_NAMES or recv == recv_var) and cls_id:
             tgt, how = method_of(cls_id, name), 'receiver'
+        elif recv in SELF_NAMES and f"{s['mod']}.{name}" in symbols:   # methods assigned one by one: app.use = function
+            tgt, how = f"{s['mod']}.{name}", 'receiver'
         elif recv != '<expr>':
             tgt, how = resolve_attr(fi, recv, name), 'import'
+            if not tgt and ref.get('path') and LANGS[fi.lang].get('use_tree'):
+                m = resolve_use(ref['path'], fi)           # a::b::call() written out in full
+                tgt = m and (lookup(m, name) or method_of(lookup(m, recv), name))
             if not tgt:
                 cls_node = body_of.get(cls_id, (None, None))[1] if cls_id else None
                 t = var_type(fi, recv, [body_of[caller][1]] + ([cls_node] if cls_node is not None else []))
@@ -663,7 +871,9 @@ for m in modules:
 langs = defaultdict(int)
 for fi in infos:
     langs[fi.lang] += 1
-data = dict(name=os.path.basename(repo), pkg=PKG, blob=blob, langs=langs, modules=modules, subsystems=subs, symbols=symbols,
+data = dict(name=INFO.get('name') or os.path.basename(repo), pkg=PKG, blob=INFO.get('blob', ''), sha=INFO.get('sha', ''),
+            prefix=INFO.get('prefix', ''), dirty=INFO.get('dirty', False), date=datetime.date.today().isoformat(),
+            skipped=SKIPPED, unsupported=OTHERS, langs=langs, modules=modules, subsystems=subs, symbols=symbols,
             calls=sorted([a, b, l, h] for (a, b), (l, h) in calls.items()),
             imports={k: sorted(v) for k, v in imports.items() if v})
 json.dump(data, open(out, 'w'))
@@ -671,3 +881,9 @@ specs = sum(len(fi.imports) for fi in infos)
 resolved = sum(1 for fi in infos for i in fi.imports if resolve_spec(i['spec'], fi))
 print(f'{data["name"]}: {dict(langs)}, {len(modules)} modules, {len(subs)} areas, {len(symbols)} symbols, '
       f'{len(calls)} calls {dict(how_count)}, imports resolved to a repo file {resolved}/{specs}')
+if SKIPPED:
+    print(f'  skipped: {", ".join(SKIPPED[:12])}' + (f' and {len(SKIPPED) - 12} more' if len(SKIPPED) > 12 else ''))
+if OTHERS:
+    print(f'  not mapped, language not supported: {", ".join(OTHERS[:8])}')
+if not symbols:
+    print('  warning: no functions or classes were found, so the map shows files only')

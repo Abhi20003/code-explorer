@@ -4,12 +4,16 @@ Code snippets are cut from the graph's symbol sources; each links back into the 
 usage: render_pages.py <graph.json> <ai.json> <out_dir> <explorer.html (relative to out_dir)>
 """
 import json, os, sys, urllib.parse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from page import build
+from page import write as save
 
 graph_path, ai_path, out_dir, explorer = sys.argv[1:5]
+if not os.path.exists(ai_path):
+    sys.exit()
 G, AI = json.load(open(graph_path)), json.load(open(ai_path))
 S, M, SUB = G['symbols'], G['modules'], G['subsystems']
 HL = {'tsx': 'typescript'}
-TPL = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'templates', 'page_template.html'), encoding='utf-8').read()
 REPO = G.get('name') or G['pkg']
 
 
@@ -35,7 +39,7 @@ def file_snip(c, added_by_file):
     return dict(file=f, where=f'line {c["line"]}', start=start, lines=lines, focus=c['line'],
                 lang=EXT_LANG.get(os.path.splitext(f)[1], 'plaintext'),
                 added=sorted(n for n in added_by_file.get(f, ()) if start <= n < start + len(lines)),
-                href=f"{blob}{f}#L{c['line']}" if blob else '', link='View file ↗')
+                href=f"{blob}{urllib.parse.quote(f)}#L{c['line']}" if blob else '', link='View file ↗')
 
 
 def snip(c, added_by_file, pr_id=None):
@@ -54,10 +58,13 @@ def snip(c, added_by_file, pr_id=None):
                 href=f"{explorer}#{urllib.parse.quote(json.dumps(state, separators=(',', ':')))}")
 
 
+made = set()
+
+
 def write(name, page):
-    out = os.path.join(out_dir, name)
-    open(out, 'w', encoding='utf-8').write(TPL.replace('/*PAGE*/null', json.dumps(page).replace('</', '<\\/')))
-    print(f"{out} ({os.path.getsize(out) // 1024} KB, {len(page['snips'])} code snippets)")
+    made.add(name)
+    size = save(os.path.join(out_dir, name), build('page_template.html', ['fonts-sans.css', 'fonts-serif.css'], page=page))
+    print(f"{os.path.join(out_dir, name)} ({size} KB, {len(page['snips'])} code snippets)")
 
 
 for pr_id, L in (AI.get('learn') or {}).items():
@@ -95,3 +102,10 @@ for t in AI.get('tours') or []:
     L = dict(title=t['title'], problem=t.get('question') or '', idea='', boxes=boxes, links=links, after_path=ids,
              before_path=[], patterns=[], decisions=[], quiz=[], verified=[verified, len(steps)])
     write(f"tour-{t['id']}.html", dict(kind='tour', repo=REPO, explorer=explorer, snips=snips, learn=L, label='Walkthrough'))
+
+listing = os.path.join(os.path.dirname(ai_path), 'pages.json')             # drop walkthrough pages that no longer exist
+earlier = json.load(open(listing)) if os.path.exists(listing) else []
+for name in set(earlier) - made:
+    if os.path.basename(name) == name and name.startswith('tour-') and os.path.exists(os.path.join(out_dir, name)):
+        os.remove(os.path.join(out_dir, name))
+json.dump(sorted(made), open(listing, 'w'))

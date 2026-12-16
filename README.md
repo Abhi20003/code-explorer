@@ -14,7 +14,7 @@ an AI assistant wrote, well enough to explain its design.
 | Python 3.10 or newer | everything | `python3 --version` |
 | [Claude Code](https://claude.com/claude-code), logged in | the plugin, and anything with `--ai` | `claude --version` |
 | [GitHub CLI](https://cli.github.com), logged in | explaining a pull request | `gh auth status` |
-| a browser with internet access | viewing the pages (they load libraries and fonts from CDNs) | |
+| a browser | viewing the pages; they work offline | |
 
 Windows is untested. The tool is a bash script, so it would need WSL.
 
@@ -48,10 +48,13 @@ into `~/.code-explorer/venv`, which takes about a minute. Later runs skip this.
 
 ### Good to know before you run it
 
-- **The plain map runs on your machine.** The script parses the code locally and makes no AI calls.
+- **The plain map is free and runs on your machine.** The script parses the code locally and makes no AI calls.
 - **`--ai` and `explain-change` use your Claude account.** They send code from the repository to Claude through the
-  `claude` CLI. Results are saved and reused on later runs, even if the code has changed since. To regenerate
-  them, delete `~/.code-explorer/out/<repo name>/ai/`.
+  `claude` CLI. You see an estimated cost first, and nothing is spent until you say yes. Results are saved, and only the
+  parts whose code changed are paid for again. Until you refresh them, the map marks them as outdated.
+- **Repositories are treated as untrusted.** Claude runs with read-only file tools, or none, and ignores the repository's
+  own hooks, MCP servers and settings. The generated pages can't run code from the repository or load anything from
+  the network.
 - **Everything is saved in `~/.code-explorer/`**, not in your repository: results in `out/<repo name>/`, cloned
   repositories in `repos/`. Set `CODE_EXPLORER_HOME` to use another folder.
 
@@ -62,14 +65,14 @@ Ask in plain words, or call the skills directly:
 | you type | what happens |
 |---|---|
 | `/code-explorer:explore` | maps the repository you are in |
-| `/code-explorer:explore owner/name` or a GitHub URL | clones it, then maps it |
+| `/code-explorer:explore owner/name` or a GitHub link | clones it, then maps it. Branch and folder links work too |
 | `/code-explorer:explore --ai` | adds summaries, design notes and walkthrough pages |
 | `/code-explorer:explain-change 123` | builds a design page for pull request 123 |
 | `/code-explorer:explain-change a1b2c3d` | builds a design page for a commit |
 | "show me how this codebase is laid out" | Claude picks the right skill |
 
 Claude runs the tool, opens the result in your browser, and tells you where the files are. Before anything that
-costs money, it tells you the expected cost.
+costs money, it shows the estimated cost and waits for your yes.
 
 ## Use it without Claude Code
 
@@ -77,7 +80,7 @@ costs money, it tells you the expected cost.
 git clone https://github.com/Abhi20003/code-explorer
 cd code-explorer
 ./explore.sh ~/src/some-repo                          # map only: free, a few seconds
-./explore.sh owner/name                               # a GitHub repo, cloned for you
+./explore.sh owner/name                               # a GitHub repo, cloned for you (links work too)
 ./explore.sh ~/src/some-repo --ai                     # + summaries, design notes, walkthrough pages
 ./explore.sh ~/src/some-repo --ai --pr 123            # + a design page for a merged pull request
 ./explore.sh ~/src/some-repo --ai --commit a1b2c3d    # + a design page for a commit
@@ -98,7 +101,7 @@ For each repository:
   the idea, a mechanism diagram with a before/after toggle, the patterns used, the design decisions with their
   alternatives, and self-check questions. Each code block links into the explorer at that line.
 
-Each output is a single self-contained HTML file. Open it in a browser; no server is needed.
+Each output is a single HTML file with everything inside it. Open it in a browser; no server or internet is needed.
 
 ## See it
 
@@ -124,12 +127,12 @@ All screenshots are of this repository, explored by itself.
    a guess.
 2. **AI layer** (`scripts/gen_ai.py`, `scripts/gen_learn.py`). Claude reads the code and writes summaries, design
    notes, walkthroughs and change pages. Every code citation must quote an exact line. Citations are checked
-   against the source, and any that don't match are dropped. The page shows how many passed.
-3. **Render** (`scripts/render.py`, `scripts/render_pages.py`). Data is embedded into `templates/*.html`.
+   against the source on every run, and any that don't match are dropped. The page shows how many passed.
+3. **Render** (`scripts/render.py`, `scripts/render_pages.py`). Data and libraries are embedded into `templates/*.html`.
 
 ### Adding a language
 
-There is no per-language code. Install the grammar package and add one line to `scripts/languages.json`:
+Most languages need no code. Install the grammar package and add one line to `scripts/languages.json`:
 
 ```json
 "ruby": {"grammar": "tree_sitter_ruby", "ext": [".rb"]}
@@ -143,9 +146,10 @@ Optional keys:
 | `"module": "dir"` | a folder is one module (Go) |
 | `"namespace": "dir"` | files in one folder see each other without imports (Java) |
 | `implicit_this` | a bare `foo()` inside a class means `this.foo()` |
+| `extra_tags` | an extra tree-sitter query, for what the grammar's own `tags.scm` misses (`require()`, Rust `impl`) |
+| `use_tree`, `package_file`, `package_root` | Rust-style `use a::{b, c}` paths and where each package starts |
 
-Tested on Python, TypeScript/TSX/JavaScript, Go and Java repositories.
-Rust is configured but untested.
+Tested on Python, TypeScript/TSX/JavaScript (ES modules and `require()`), Go, Java and Rust repositories.
 
 ## Layout
 
@@ -153,20 +157,27 @@ Rust is configured but untested.
 .claude-plugin/          plugin manifest and the marketplace entry that makes it installable
 skills/explore/          the /code-explorer:explore skill
 skills/explain-change/   the /code-explorer:explain-change skill
-explore.sh               one command: set-up, clone, parse, AI layer, render
+explore.sh               one command: prepares Python, then runs scripts/explore.py
+scripts/explore.py       the steps: find the repo, parse, AI layer, render
+scripts/target.py        links, clones, remotes and output folders
 scripts/code_graph.py    repo -> graph.json (modules, symbols, calls, imports, areas)
 scripts/languages.json   the only per-language input
 scripts/gen_ai.py        summaries, design notes, walkthroughs (-> ai.json)
 scripts/gen_learn.py     design page content for one PR or commit (-> ai.json)
+scripts/ai_common.py     saved replies, and checking citations against the source
+scripts/claude_call.py   runs `claude -p`, isolated from the repository
+scripts/page.py          embeds data and libraries into a template
 scripts/render.py        graph.json + ai.json -> explorer.html
 scripts/render_pages.py  ai.json -> tour-*.html, learn-*.html
-templates/               the explorer and the page templates
+templates/               the explorer and the page templates, with their libraries in vendor/
+tools/test.py            end-to-end tests; spends nothing
 tools/drive.mjs          headless-Chrome driver used to test the UI (clicks, wheel zoom, screenshots)
 ```
 
-Testing the UI:
+Testing:
 
 ```bash
+python3 tools/test.py
 node tools/drive.mjs "file://$HOME/.code-explorer/out/<repo>/explorer.html" /tmp/shot '[{"wait":1500,"shot":"root"}]'
 ```
 
@@ -176,12 +187,14 @@ node tools/drive.mjs "file://$HOME/.code-explorer/out/<repo>/explorer.html" /tmp
   either unresolved or matched by name. Name matches are about 60–65% correct in samples, which is why they are
   drawn dashed.
 - A package or module with more than 25 classes and functions spread over several files opens file by file, so
-  big Go packages stay readable. Areas themselves are not split further yet.
+  big Go packages stay readable. An area with more than 24 files opens folder by folder. When there are too many arrows
+  to read, they are drawn faint until you hover a box or open a function.
+- Tests, docs, vendored code and build output are left off the map. Each run prints what was skipped.
 - The diagrams on design pages are a model of the mechanism written by the AI. Their code references are checked;
   their arrows are not.
-- The pages load cytoscape, dagre, highlight.js and Google Fonts from CDNs, so a browser needs internet access to
-  render them.
+- Rust macros and trait dispatch, and JavaScript methods added at run time, are mostly not resolved.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The libraries and fonts in `templates/vendor/` keep their own licenses, listed in
+[LICENSES.txt](templates/vendor/LICENSES.txt).

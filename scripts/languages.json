@@ -1,9 +1,9 @@
 {
   "python": {"grammar": "tree_sitter_python", "ext": [".py"], "index": ["__init__"]},
-  "javascript": {"grammar": "tree_sitter_javascript", "ext": [".js", ".jsx", ".mjs", ".cjs"], "index": ["index"]},
+  "javascript": {"grammar": "tree_sitter_javascript", "ext": [".js", ".jsx", ".mjs", ".cjs"], "index": ["index"], "extra_tags": "((call_expression function: (identifier) @_f arguments: (arguments . (string) @spec)) @require (#eq? @_f \"require\")) ((assignment_expression left: (member_expression) @_l right: (identifier) @default) (#match? @_l \"^module\\\\.exports$\")) ((assignment_expression left: (_) right: (assignment_expression left: (member_expression) @_l right: (identifier) @default)) (#match? @_l \"^module\\\\.exports$\"))"},
   "typescript": {"grammar": "tree_sitter_typescript", "fn": "language_typescript", "ext": [".ts"], "index": ["index"], "tags": ["tree_sitter_javascript", "tree_sitter_typescript"]},
   "tsx": {"grammar": "tree_sitter_typescript", "fn": "language_tsx", "ext": [".tsx"], "index": ["index"], "tags": ["tree_sitter_javascript", "tree_sitter_typescript"]},
   "go": {"grammar": "tree_sitter_go", "ext": [".go"], "module": "dir"},
   "java": {"grammar": "tree_sitter_java", "ext": [".java"], "implicit_this": true, "namespace": "dir"},
-  "rust": {"grammar": "tree_sitter_rust", "ext": [".rs"], "index": ["mod", "lib"]}
+  "rust": {"grammar": "tree_sitter_rust", "ext": [".rs"], "index": ["mod", "lib"], "use_tree": true, "package_file": "Cargo.toml", "package_root": ["src", "src/main", "main", "lib", ""], "extra_tags": "(impl_item type: [(type_identifier) @name (generic_type type: (type_identifier) @name)]) @owner (call_expression function: (scoped_identifier path: (_) @path name: (identifier) @name)) @call"}
 }

@@ -1,13 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Design notes</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/cytoscape@3.30.2/dist/cytoscape.min.js"></script>
-<script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
-<script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/@highlightjs/cdn-assets@11.10.0/styles/github-dark.min.css">
-<script src="https://unpkg.com/@highlightjs/cdn-assets@11.10.0/highlight.min.js"></script>
+<!--HEAD-->
 <style>
 :root{--paper:#f6f5f1;--card:#fff;--ink:#141416;--ink2:#3d3d45;--mute:#7b7b86;--line:#e5e2d9;--blue:#3a5bff;--blue-s:#eef1ff;--new:#e8661c;--new-s:#fff1e8;--chg:#b8860b;--chg-s:#fdf6de;--warn:#d1345b;--warn-s:#fdeef2;
  --serif:'Instrument Serif',Georgia,serif;--sans:'Geist',-apple-system,system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,Menlo,monospace}
@@ -86,9 +80,10 @@ footer{padding:40px 0 70px;color:var(--mute);font-size:14px;border-top:1px solid
 </style></head><body>
 <nav><div class="wrap"><span class="mark"></span><b id="repo"></b><span class="sep">/</span><span class="crumb" id="navlab"></span><span class="sp"></span><span class="links"><span id="navlinks"></span><a class="btn" id="exp" target="_blank">Open code explorer ↗</a></span></div></nav>
 <main id="app"></main>
+<!--DATA-->
 <script>
-const P=/*PAGE*/null;const L=P.learn,TOUR=P.kind=='tour';
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const P=JSON.parse(document.getElementById('data-page').textContent);const L=P.learn,TOUR=P.kind=='tour';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tick=s=>esc(s).replace(/`([^`]+)`/g,'<code style="font:0.9em var(--mono);background:#efede6;padding:1px 5px;border-radius:5px">$1</code>');
 const B=Object.fromEntries(L.boxes.map(b=>[b.id,b]));
 const order=[...new Set(L.after_path),...L.boxes.map(b=>b.id)].filter((x,i,a)=>a.indexOf(x)==i&&B[x]);
@@ -97,7 +92,7 @@ navlinks.innerHTML=[['how',TOUR?'Steps':'How it works'],['patterns','Patterns',L
 const areas=[...new Set(order.map(x=>B[x].group).filter(Boolean))];
 repo.textContent=P.repo;navlab.textContent=P.label;exp.href=P.explorer;document.title=L.title+(TOUR?' · walkthrough':' · design notes');
 function code(k){const c=P.snips[k];if(!c)return'';
- return `<div class="code"><div class="ch"><span>${esc(c.file)} · ${esc(c.where)}</span>${c.href?`<a href="${c.href}" target="_blank">${c.link||'Open in explorer ↗'}</a>`:''}</div><pre>${c.lines.map((t,i)=>{const n=c.start+i;let h;try{h=hljs.highlight(t,{language:c.lang,ignoreIllegals:true}).value}catch(e){h=esc(t)}
+ return `<div class="code"><div class="ch"><span>${esc(c.file)} · ${esc(c.where)}</span>${c.href?`<a href="${esc(c.href)}" target="_blank">${c.link||'Open in explorer ↗'}</a>`:''}</div><pre>${c.lines.map((t,i)=>{const n=c.start+i;let h;try{h=hljs.highlight(t,{language:c.lang,ignoreIllegals:true}).value}catch(e){h=esc(t)}
   const add=c.added.includes(n);return `<span class="ln ${add?'add':''} ${n==c.focus?'fl':''}"><i>${add?'+':' '}${n}</i>${h}</span>`}).join('')}</pre></div>`}
 const sec=(id,n,title,sub,body)=>`<section id="${id}"><div class="wrap"><div class="sh"><span class="n">${n}</span><h2>${title}</h2></div>${sub?`<p class="sub">${sub}</p>`:''}${body}</div></section>`;
 app.innerHTML=`
@@ -110,7 +105,7 @@ ${TOUR?sec('why','01','The route',null,`<div class="two"><div class="card idea">
 ${sec('how','02',TOUR?'Step by step':'How it works',TOUR?'Scroll through the steps. The map keeps the whole route in view; click a box to jump to it.':'Scroll through the parts. The diagram follows along; click a box to jump to it.',`<div class="scrolly"><div class="sticky"><div class="card diagram"><div class="dhead">${TOUR?`<b style="font-size:14px">The route</b><div class="legend"><span><i style="background:#141416"></i>read</span><span><i style="background:var(--blue)"></i>now</span><span><i style="background:#dcd8ce"></i>next</span></div>`:`<div class="tg"><button data-m="before">Before</button><button data-m="after" class="on">After</button></div><div class="legend"><span><i style="background:var(--new)"></i>new</span><span><i style="background:var(--chg)"></i>changed</span><span><i style="background:#c9c6bc"></i>unchanged</span></div>`}</div><div id="cy"></div><div class="dfoot"><span id="dfoot"></span><button class="fitb" id="fitb">⤢ Whole picture</button></div></div></div>
  <div class="steps">${order.map((x,i)=>{const b=B[x];return `<article class="part" id="p-${x}" data-id="${x}"><div class="top"><span class="num">${String(i+1).padStart(2,'0')}</span>${TOUR?`<span class="tag area">${esc(b.group||'')}</span>`:`<span class="tag ${b.status}">${b.status}</span>`}</div><h3>${esc(b.label)}</h3>${b.sub?`<div class="sym">${esc(b.sub)}</div>`:''}${b.hop?`<div class="hop">${esc(b.hop)}</div>`:''}
   <p>${tick(b.what)}</p>${b.why?`<p><b>Why it matters here.</b> ${tick(b.why)}</p>`:''}${b.pattern?`<div class="pat">${esc(b.pattern)}</div>`:''}${b.watch_out?`<div class="watch"><b>Watch out.</b> ${tick(b.watch_out)}</div>`:''}${code('b:'+x)}</article>`}).join('')}</div></div>`)}
-${!L.patterns.length?'':sec('patterns','03','Patterns you can reuse','The general idea first, so you recognise it in any codebase; then how this change uses it.',`<div class="grid3">${L.patterns.map((p,i)=>`<div class="card pcard"><h3>${esc(p.name)}</h3><p>${tick(p.general)}</p><p class="here"><b>Here.</b> ${tick(p.here)}</p>${P.snips['p:'+i]?`<a class="else" href="${P.snips['p:'+i].href}" target="_blank">Also used in ${esc(P.snips['p:'+i].where)} ↗</a>`:''}</div>`).join('')}</div>`)}
+${!L.patterns.length?'':sec('patterns','03','Patterns you can reuse','The general idea first, so you recognise it in any codebase; then how this change uses it.',`<div class="grid3">${L.patterns.map((p,i)=>`<div class="card pcard"><h3>${esc(p.name)}</h3><p>${tick(p.general)}</p><p class="here"><b>Here.</b> ${tick(p.here)}</p>${P.snips['p:'+i]?(c=>c.href?`<a class="else" href="${esc(c.href)}" target="_blank">Also used in ${esc(c.where)} ↗</a>`:`<span class="else">Also used in ${esc(c.file)}, ${esc(c.where)}</span>`)(P.snips['p:'+i]):''}</div>`).join('')}</div>`)}
 ${!L.decisions.length?'':sec('decisions','04','Design decisions','What was chosen, what else was possible, and the price paid. Alternatives are reconstructed from the code, not from the author.',L.decisions.map(d=>`<div class="card dec"><h3>${esc(d.title)}</h3><div class="vs"><div class="opt ch"><div class="lab">Chosen</div>${tick(d.chosen)}</div><div class="opt alt"><div class="lab">Instead of</div>${tick(d.alternative)}</div></div><div class="why"><b>Why</b><span>${tick(d.why)}</span><b>Trade-off</b><span>${tick(d.tradeoff)}</span></div></div>`).join(''))}
 ${!L.quiz.length?'':sec('quiz','05','Check yourself','Questions a sharp colleague would ask. Try answering before you open each one.',L.quiz.map((q,i)=>`<details class="q"><summary>${esc(q.q)}</summary><div class="a"><p style="margin-top:0">${tick(q.a)}</p>${code('q:'+i)}</div></details>`).join(''))}
 <footer><div class="wrap">Generated from ${TOUR?'the repository checkout':'the diff and the repository checkout'}. ${L.verified[0]} of ${L.verified[1]} code references were checked against the source; anything that didn't match was dropped. Boxes and arrows in the diagram are a model of the mechanism, not checked line by line.</div></footer>`;
