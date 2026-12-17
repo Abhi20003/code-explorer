@@ -1,0 +1,24 @@
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: End-to-end tests, including the real Python download
+        run: DOWNLOAD=1 python3 tools/test.py
+      - name: First run with an empty environment and a fresh data folder
+        run: |
+          mkdir empty
+          env -i HOME="$PWD/empty" PATH=/usr/bin:/bin CODE_EXPLORER_HOME="$PWD/empty/data" ./explore.sh . | tail -3

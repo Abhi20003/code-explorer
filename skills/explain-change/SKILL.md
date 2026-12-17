@@ -32,3 +32,6 @@ Arguments from the user: `$ARGUMENTS`
 4. Open the `learn-*.html` file it reports (`open` on macOS, `xdg-open` on Linux). Tell the user what the page has
    and the verified-citations count the script printed. Note that the diagram's arrows are the AI's model of the
    mechanism. Their code references are checked against the source; the arrows themselves are not.
+
+The first run sets up Python in `~/.code-explorer` (no Python version is required; without 3.11 or newer it downloads a
+private copy). If setup fails, show its message: it says what went wrong and what to do.

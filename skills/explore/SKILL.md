@@ -7,8 +7,9 @@ argument-hint: "[repo path | GitHub URL | owner/name] [--ai]"
 # Explore a repository
 
 The tool is `${CLAUDE_PLUGIN_ROOT}/explore.sh`. It parses the code with tree-sitter (Python, TypeScript, JavaScript,
-Go, Java, Rust) and writes self-contained HTML pages. On first run it installs its Python dependencies into
-`~/.code-explorer/venv`, which takes about a minute.
+Go, Java, Rust) and writes self-contained HTML pages. The first run sets up Python in
+`~/.code-explorer`, which takes about a minute. No Python version is required: without 3.11 or newer, it downloads a
+private copy there and leaves the user's own Python alone. Tell the user if the output says it did that.
 
 Arguments from the user: `$ARGUMENTS`
 
@@ -38,5 +39,5 @@ Arguments from the user: `$ARGUMENTS`
    count is normal, and the map's arrows also come from resolved calls. Don't report it as missing links.
 
 Exit code 2 means there was nothing to map or the input was wrong; the message says which, and lists the languages found
-and supported. If the run fails another way, show the error output. Common causes: python3 older than 3.10, no network for the first-run
-install, or a private GitHub repo that needs to be cloned locally first and passed as a folder.
+and supported. If the run fails another way, show the error output. The setup's own message says what went wrong and what to do, so pass it on. Common causes: no network for the first-run
+setup, Claude Code's sandbox blocking writes to `~/.code-explorer`, or a private GitHub repo that needs to be cloned locally first and passed as a folder.

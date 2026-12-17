@@ -11,10 +11,12 @@ an AI assistant wrote, well enough to explain its design.
 | you need | for | check with |
 |---|---|---|
 | macOS or Linux, with `bash` and `git` | everything | `git --version` |
-| Python 3.10 or newer | everything | `python3 --version` |
 | [Claude Code](https://claude.com/claude-code), logged in | the plugin, and anything with `--ai` | `claude --version` |
 | [GitHub CLI](https://cli.github.com), logged in | explaining a pull request | `gh auth status` |
 | a browser | viewing the pages; they work offline | |
+
+You don't need to install Python. If you don't have Python 3.11 or newer that can create virtual environments, the
+first run downloads its own copy, which also needs `curl` and `tar`. See [the first run](#3-map-your-first-repository).
 
 Windows is untested. The tool is a bash script, so it would need WSL.
 
@@ -43,8 +45,20 @@ Open Claude Code in any repository and run:
 /code-explorer:explore
 ```
 
-The map opens in your browser. The first run also installs the Python dependencies (tree-sitter and its grammars)
-into `~/.code-explorer/venv`, which takes about a minute. Later runs skip this.
+The map opens in your browser. The first run also sets up Python, which takes about a minute and needs the internet.
+Later runs skip this.
+
+- If you have Python 3.11 or newer that can create virtual environments, the tool uses it. On Debian and Ubuntu that
+  needs the `python3-venv` package; without it, the tool uses its own copy instead.
+- If you don't, it downloads a private copy of Python into `~/.code-explorer/python` (about 70 MB on disk), using
+  [uv](https://docs.astral.sh/uv). The download is checked against a fixed checksum before it runs, and uv is deleted
+  afterwards. Your own Python is never changed.
+- The parser (tree-sitter and its grammars) goes into `~/.code-explorer/venv` (about 20 MB). Each package is checked
+  against a fixed hash.
+- If your network only allows listed sites, the first run needs github.com, release-assets.githubusercontent.com,
+  releases.astral.sh, pypi.org and files.pythonhosted.org.
+
+To undo all of this, delete `~/.code-explorer`. That also deletes your saved maps and AI results.
 
 ### Good to know before you run it
 
@@ -157,7 +171,7 @@ Tested on Python, TypeScript/TSX/JavaScript (ES modules and `require()`), Go, Ja
 .claude-plugin/          plugin manifest and the marketplace entry that makes it installable
 skills/explore/          the /code-explorer:explore skill
 skills/explain-change/   the /code-explorer:explain-change skill
-explore.sh               one command: prepares Python, then runs scripts/explore.py
+explore.sh               one command: finds or downloads Python, then runs scripts/explore.py
 scripts/explore.py       the steps: find the repo, parse, AI layer, render
 scripts/target.py        links, clones, remotes and output folders
 scripts/code_graph.py    repo -> graph.json (modules, symbols, calls, imports, areas)
@@ -171,13 +185,14 @@ scripts/render.py        graph.json + ai.json -> explorer.html
 scripts/render_pages.py  ai.json -> tour-*.html, learn-*.html
 templates/               the explorer and the page templates, with their libraries in vendor/
 tools/test.py            end-to-end tests; spends nothing
+tools/pin.py             rewrites requirements.txt with the hash of every package file
 tools/drive.mjs          headless-Chrome driver used to test the UI (clicks, wheel zoom, screenshots)
 ```
 
 Testing:
 
 ```bash
-python3 tools/test.py
+python3 tools/test.py               # DOWNLOAD=1 also tests the real Python download
 node tools/drive.mjs "file://$HOME/.code-explorer/out/<repo>/explorer.html" /tmp/shot '[{"wait":1500,"shot":"root"}]'
 ```
 
@@ -193,6 +208,7 @@ node tools/drive.mjs "file://$HOME/.code-explorer/out/<repo>/explorer.html" /tmp
 - The diagrams on design pages are a model of the mechanism written by the AI. Their code references are checked;
   their arrows are not.
 - Rust macros and trait dispatch, and JavaScript methods added at run time, are mostly not resolved.
+- Alpine Linux on ARM isn't supported, because the parser has no ready-made packages for it.
 
 ## License
 

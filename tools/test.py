@@ -3,7 +3,7 @@ the output. A stand-in `claude` is used, so nothing is spent. Browser checks nee
 
 usage: python3 tools/test.py [-k word]
 """
-import json, os, re, shutil, stat, subprocess, sys, tempfile
+import json, os, re, shutil, signal, stat, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = os.path.realpath(tempfile.mkdtemp(prefix='code explorer '))            # with spaces, on purpose
@@ -303,6 +303,177 @@ def test_ai_consent_isolation_and_cache():
     run(d, '--ai', '--yes')
     ai = json.loads(read(out, 'ai', 'ai.json'))
     assert len(calls()) == 5 and ai['stale'] is False and ai['learn'], len(calls())
+
+
+# A fake Python runs the launcher's real version check with the version it pretends to be. Its venv's pip and
+# tree_sitter are fake too, controlled by FAKE_PIP: ok, fail, nomatch (no ready-made packages), slow, or mode:name to
+# apply the mode only to the venv made by that Python.
+FAKE_PY = r"""#!/bin/bash
+[ "$1" = -I ] && shift
+case "$1" in
+  -c) exec "%(real)s" -I -c "import sys; sys.version_info = (%(version)s, 0, 'final', 0); %(block)s; exec(sys.argv[1])" "$2" ;;
+  -m) [ "$2" = venv ] || exit 1; mkdir -p "$3/bin"; cp "%(venv_py)s" "$3/bin/python"; echo "${0##*/}" > "$3/made_by" ;;
+esac
+"""
+VENV_PY = r"""#!/bin/bash
+d=$(cd "$(dirname "$0")/.." && pwd)
+mode=${FAKE_PIP:-ok}
+case "$mode" in *:*) [ "${mode#*:}" = "$(cat "$d/made_by")" ] && mode=${mode%:*} || mode=ok ;; esac
+case "$*" in
+  *"-m pip install"*)
+    echo pip >> "$d/../pip.log"
+    case "$mode" in
+      fail) echo "ERROR: network is down" >&2; exit 1 ;;
+      nomatch) echo "ERROR: No matching distribution found for tree-sitter==0.27.0" >&2; exit 1 ;;
+      slow) trap 'echo "ERROR: Operation cancelled by user" >&2; exit 1' INT; sleep 2 & wait ;;
+    esac
+    touch "$d/tree_sitter" ;;
+  *"import tree_sitter"*) [ -f "$d/tree_sitter" ] ;;
+  *explore.py*) echo "made by $(cat "$d/made_by")" ;;
+esac
+"""
+
+
+class Launcher:
+    """A copy of explore.sh that sees only the given fake Pythons and a fake curl. Each Python is (name, version),
+    e.g. ('python3.12', '3, 12'), with '-noensurepip' appended to the version for a Python without venv support."""
+
+    def __init__(self, name, *pythons, curl='exit 22', tools=('curl', 'tar')):
+        self.dir = d = os.path.join(TMP, name)
+        self.bin, self.home = os.path.join(d, 'bin'), os.path.join(d, 'home')
+        os.makedirs(self.bin)
+        for f in ('explore.sh', 'requirements.txt'):
+            shutil.copy(os.path.join(ROOT, f), d)
+        text = read(d, 'explore.sh').replace(':/opt/homebrew/bin:/usr/local/bin:${HOME:-/nonexistent}/.local/bin', '')
+        self.write(os.path.join(d, 'explore.sh'), text)
+        for tool in ('bash', 'dirname', 'uname', 'sort', 'cut', 'mkdir', 'mktemp', 'rm', 'cp', 'mv', 'cat', 'grep', 'find',
+                     'touch', 'sleep', 'shasum', 'sha256sum', 'perl', *tools):
+            if shutil.which(tool) and tool != 'curl':
+                os.symlink(shutil.which(tool), os.path.join(self.bin, tool))
+        if 'curl' in tools:
+            self.write(os.path.join(self.bin, 'curl'), '#!/bin/bash\n' + curl + '\n')
+        self.venv_py = os.path.join(d, 'venv_python')
+        self.write(self.venv_py, VENV_PY)
+        for name, version in pythons:
+            self.python(os.path.join(self.bin, name), version)
+
+    @staticmethod
+    def write(path, text):
+        with open(path, 'w') as f:
+            f.write(text)
+        os.chmod(path, stat.S_IRWXU)
+
+    def python(self, path, version):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        block = "sys.modules['ensurepip'] = None" if version.endswith('-noensurepip') else 'pass'
+        self.write(path, FAKE_PY % dict(real=sys.executable, version=version.replace('-noensurepip', ''), block=block, venv_py=self.venv_py))
+
+    def env(self, **extra):
+        return {'PATH': self.bin, 'HOME': self.dir, 'CODE_EXPLORER_HOME': self.home, **extra}
+
+    def run(self, code=0, **extra):
+        r = subprocess.run([os.path.join(self.dir, 'explore.sh'), 'x'], env=self.env(**extra), capture_output=True, text=True)
+        text = r.stdout + r.stderr
+        assert r.returncode == code, f'exit {r.returncode}, wanted {code}:\n{text}'
+        return text
+
+    def left(self):
+        return sorted(os.listdir(self.home)) if os.path.isdir(self.home) else []
+
+
+def test_python_search():
+    assert 'made by python3\n' in Launcher('py-default', ('python3', '3, 12'), ('python3.13', '3, 13')).run()
+    old = Launcher('py-old', ('python3', '3, 9'), ('python3.10', '3, 10'), ('python3.11', '3, 11'), ('python3.12', '3, 12-noensurepip'))
+    assert 'made by python3.11\n' in old.run()
+    assert 'made by python3.27\n' in Launcher('py-future', ('python3', '3, 9'), ('python3.27', '3, 27')).run()
+    assert 'made by python3.11\n' in Launcher('py-310', ('python3', '3, 10'), ('python3.11', '3, 11')).run()
+    assert 'made by python3.13\n' in Launcher('py-newest', ('python3', '3, 9'), ('python3.11', '3, 11'), ('python3.13', '3, 13')).run()
+
+
+def test_python_second_run():
+    box = Launcher('py-again', ('python3', '3, 12'))
+    assert 'first run' in box.run()
+    assert 'first run' not in box.run()
+    with open(os.path.join(box.dir, 'requirements.txt'), 'a') as f:
+        f.write('# changed\n')
+    assert 'first run' in box.run()
+    assert read(box.home, 'pip.log') == 'pip\n' * 2
+
+
+def test_python_failed_update_keeps_old_install():
+    box = Launcher('py-update', ('python3', '3, 12'))
+    box.run()
+    with open(os.path.join(box.dir, 'requirements.txt'), 'a') as f:
+        f.write('# changed\n')
+    text = box.run(code=1, FAKE_PIP='fail')
+    assert 'network is down' in text and 'pypi.org' in text and 'downloading' not in text, text
+    assert box.left() == ['pip.log', 'venv'] and os.path.exists(os.path.join(box.home, 'venv', 'tree_sitter')), box.left()
+
+
+def test_python_without_parser_packages():
+    box = Launcher('py-nomatch', ('python3', '3, 12'))
+    box.python(os.path.join(box.home, 'python', 'cpython-3.13-test', 'bin', 'python3.13'), '3, 13')
+    text = box.run(FAKE_PIP='nomatch:python3')
+    assert 'no ready-made parser packages' in text and 'made by python3.13\n' in text, text
+
+
+def test_python_download_failures():
+    for name, curl, why in (('py-offline', 'exit 6', 'Python 3.11 or newer yourself'),
+                            ('py-tampered', 'while [ "$1" != -o ]; do shift; done; echo bad > "$2"', 'did not match its expected checksum')):
+        box = Launcher(name, ('python3', '3, 9'), curl=curl)
+        text = box.run(code=1)
+        assert why in text, text
+        assert box.left() == [], box.left()
+    text = Launcher('py-no-curl', tools=('tar',)).run(code=1)
+    assert 'needs curl' in text and 'downloading' not in text, text
+
+
+def test_python_unwritable_folder():
+    box = Launcher('py-readonly', ('python3', '3, 12'))
+    os.makedirs(box.home)
+    for home in (box.home, os.path.join(box.home, 'inside')):    # an existing folder, and a new one inside a read-only one
+        os.chmod(box.home, 0o555)
+        text = box.run(code=1, CODE_EXPLORER_HOME=home)
+        os.chmod(box.home, 0o755)
+        assert 'Cannot write to' in text and 'downloading' not in text, text
+
+
+def test_python_interrupted():
+    box = Launcher('py-stop', ('python3', '3, 12'))
+    p = subprocess.Popen([os.path.join(box.dir, 'explore.sh'), 'x'], env=box.env(FAKE_PIP='slow'), stderr=subprocess.PIPE,
+                         stdout=subprocess.DEVNULL, text=True, start_new_session=True)
+    assert 'first run' in p.stderr.readline()
+    time.sleep(0.5)
+    os.killpg(p.pid, signal.SIGINT)
+    text = p.stderr.read()
+    assert p.wait() == 130 and 'downloading' not in text, text
+    assert box.left() == ['pip.log'], box.left()
+
+
+def test_python_simultaneous_first_runs():
+    box = Launcher('py-parallel', ('python3', '3, 12'))
+    runs = [subprocess.Popen([os.path.join(box.dir, 'explore.sh'), 'x'], env=box.env(FAKE_PIP='slow'),
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in range(3)]
+    for p in runs:
+        text = p.communicate()[0]
+        assert p.returncode == 0 and 'made by python3\n' in text, text
+    assert box.left() == ['pip.log', 'venv'], box.left()
+
+
+def test_python_download():
+    """Really downloads Python (about 40 MB), so it only runs when asked to."""
+    if not os.environ.get('DOWNLOAD'):
+        return print('  (skipped: set DOWNLOAD=1 to run it)')
+    pinned = dict(re.findall(r'echo (\S+) ([0-9a-f]{64})', read(ROOT, 'explore.sh')))
+    version = re.search(r'UV_VERSION=(\S+)', read(ROOT, 'explore.sh')).group(1)
+    assert len(pinned) == 4, pinned
+    for build, digest in pinned.items():
+        url = f'https://github.com/astral-sh/uv/releases/download/{version}/uv-{build}.tar.gz.sha256'
+        assert subprocess.run(['curl', '-fsSL', url], capture_output=True, text=True, check=True).stdout.split()[0] == digest, build
+    box = Launcher('py-none', curl=f'exec {shutil.which("curl")} "$@"')
+    text = box.run(code=2)    # the copy has no scripts/, so reaching them is the end of the test
+    assert 'downloading a private copy' in text and 'explore.py' in text, text
+    assert box.left() == ['python', 'venv'], box.left()
 
 
 def test_bad_arguments():
