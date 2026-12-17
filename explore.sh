@@ -14,9 +14,11 @@ HOSTS="github.com, release-assets.githubusercontent.com, releases.astral.sh, pyp
 WHY=""   # why setup failed: write, tools, platform, download, checksum, uv, pip, wheels
 NEW=""   # a venv or download folder being built, removed if the run stops
 say() { echo "$@" >&2; }
+LOCK=""  # set while this run holds the setup lock
 cleanup() { if [ -n "$NEW" ]; then rm -rf "$NEW" "$NEW.log"; fi; NEW=""; }
-trap 'cleanup; say "stopped"; exit 130' INT
-trap 'cleanup; exit 143' TERM
+unlock() { if [ -n "$LOCK" ]; then rm -rf "$LOCK"; fi; LOCK=""; }
+trap 'cleanup; unlock; say "stopped"; exit 130' INT
+trap 'cleanup; unlock; exit 143' TERM
 
 same_file() { [ -f "$1" ] && [ -f "$2" ] && [ "$(<"$1")" = "$(<"$2")" ]; }
 healthy() { "$1/bin/python" -I -c "import tree_sitter" >/dev/null 2>&1 && same_file "$HERE/requirements.txt" "$1/requirements.txt"; }
@@ -69,7 +71,7 @@ download_python() {
   local build want tool
   build=$(uv_build) || { WHY=platform; return 1; }
   want=${build#* } build=${build%% *}
-  for tool in curl tar; do command -v $tool >/dev/null || { WHY=tools; return 1; }; done
+  for tool in curl tar gzip; do command -v $tool >/dev/null || { WHY=tools; return 1; }; done
   command -v sha256sum >/dev/null || command -v shasum >/dev/null || { WHY=tools; return 1; }
   say "== downloading a private copy of Python $PRIVATE_PYTHON into $DATA/python (your own Python is not changed)"
   NEW=$(mktemp -d "$DATA/setup.XXXXXX") || { NEW=""; WHY=write; return 1; }
@@ -119,11 +121,34 @@ make_venv() {
   return $ok
 }
 
+# One run at a time sets up Python; others wait for it and then use its result. A lock left by a killed run is taken over.
+lock() {
+  local waited=0 pid
+  until mkdir "$DATA/lock" 2>/dev/null; do
+    pid=$(cat "$DATA/lock/pid" 2>/dev/null || true)
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then rm -rf "$DATA/lock"; continue; fi
+    if [ $waited = 0 ]; then say "== waiting for another run that is setting up Python"; fi
+    if [ $waited -ge 900 ]; then WHY=busy; return 1; fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  LOCK="$DATA/lock"
+  echo $$ >"$LOCK/pid"
+}
+
 prepare() {
-  local found
+  local ok=0
   mkdir -p "$DATA" 2>/dev/null && [ -w "$DATA" ] || { WHY=write; return 1; }
-  # Leftovers of runs that were killed outright.
-  find "$DATA" -maxdepth 1 \( -name 'setup.*' -o -name 'venv.new.*' -o -name 'venv.old.*' \) -mmin +60 -exec rm -rf {} + 2>/dev/null || true
+  lock || return 1
+  healthy "$VENV" || setup || ok=1
+  unlock
+  return $ok
+}
+
+setup() {
+  local found
+  # Leftovers of runs that were killed outright; no other setup is running now.
+  rm -rf "$DATA"/setup.* "$VENV".new.* "$VENV".old.*
   found=$(find_python)
   if [ -n "$found" ]; then
     make_venv "$found" && return
@@ -139,8 +164,9 @@ prepare() {
 
 explain() {
   case "$WHY" in
+    busy) say "Another run has been setting up Python for 15 minutes. If none is running, delete $DATA/lock and try again." ;;
     write) say "Cannot write to $DATA. If Claude Code's sandbox is on, allow writing there, or set CODE_EXPLORER_HOME to a folder you can write to." ;;
-    tools) say "Downloading Python needs curl, tar and sha256sum or shasum. Install the missing one (on Debian/Ubuntu: sudo apt install curl)," \
+    tools) say "Downloading Python needs curl, tar, gzip and sha256sum or shasum. Install the missing one (on Debian/Ubuntu: sudo apt install curl)," \
       "or install Python 3.11 or newer yourself (on Debian/Ubuntu also python3-venv)." ;;
     platform) say "There is no Python download for $(uname -s) $(uname -m). Install Python 3.11 or newer yourself and run this again." ;;
     checksum) say "The downloaded file did not match its expected checksum, so it was not run. Try again; if it repeats, something on" \

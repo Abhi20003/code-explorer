@@ -16,7 +16,7 @@ an AI assistant wrote, well enough to explain its design.
 | a browser | viewing the pages; they work offline | |
 
 You don't need to install Python. If you don't have Python 3.11 or newer that can create virtual environments, the
-first run downloads its own copy, which also needs `curl` and `tar`. See [the first run](#3-map-your-first-repository).
+first run downloads its own copy, which also needs `curl`, `tar` and `gzip`. See [the first run](#3-map-your-first-repository).
 
 Windows is untested. The tool is a bash script, so it would need WSL.
 

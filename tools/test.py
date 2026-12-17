@@ -338,7 +338,7 @@ class Launcher:
     """A copy of explore.sh that sees only the given fake Pythons and a fake curl. Each Python is (name, version),
     e.g. ('python3.12', '3, 12'), with '-noensurepip' appended to the version for a Python without venv support."""
 
-    def __init__(self, name, *pythons, curl='exit 22', tools=('curl', 'tar')):
+    def __init__(self, name, *pythons, curl='exit 22', tools=('curl', 'tar', 'gzip')):
         self.dir = d = os.path.join(TMP, name)
         self.bin, self.home = os.path.join(d, 'bin'), os.path.join(d, 'home')
         os.makedirs(self.bin)
@@ -424,8 +424,9 @@ def test_python_download_failures():
         text = box.run(code=1)
         assert why in text, text
         assert box.left() == [], box.left()
-    text = Launcher('py-no-curl', tools=('tar',)).run(code=1)
-    assert 'needs curl' in text and 'downloading' not in text, text
+    for missing in ('curl', 'gzip'):
+        text = Launcher(f'py-no-{missing}', tools=[t for t in ('curl', 'tar', 'gzip') if t != missing]).run(code=1)
+        assert 'needs curl, tar, gzip' in text and 'downloading' not in text, text
 
 
 def test_python_unwritable_folder():
@@ -452,11 +453,25 @@ def test_python_interrupted():
 
 def test_python_simultaneous_first_runs():
     box = Launcher('py-parallel', ('python3', '3, 12'))
-    runs = [subprocess.Popen([os.path.join(box.dir, 'explore.sh'), 'x'], env=box.env(FAKE_PIP='slow'),
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in range(3)]
+    runs = []
+    for _ in range(4):
+        runs.append(subprocess.Popen([os.path.join(box.dir, 'explore.sh'), 'x'], env=box.env(FAKE_PIP='slow'),
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+        time.sleep(0.1)
     for p in runs:
         text = p.communicate()[0]
         assert p.returncode == 0 and 'made by python3\n' in text, text
+    assert box.left() == ['pip.log', 'venv'] and read(box.home, 'pip.log') == 'pip\n', box.left()
+
+
+def test_python_lock_left_by_a_killed_run():
+    box = Launcher('py-stale-lock', ('python3', '3, 12'))
+    os.makedirs(os.path.join(box.home, 'lock'))
+    dead = subprocess.Popen(['true'])
+    dead.wait()
+    with open(os.path.join(box.home, 'lock', 'pid'), 'w') as f:
+        f.write(str(dead.pid))
+    assert 'made by python3\n' in box.run()
     assert box.left() == ['pip.log', 'venv'], box.left()
 
 
@@ -494,5 +509,8 @@ for name, f in list(globals().items()):
         except Exception as e:
             failed += 1
             print('FAIL', name, f'\n     {type(e).__name__}: {e}'[:1800], flush=True)
+            if os.environ.get('GITHUB_ACTIONS'):    # job logs need a GitHub login; annotations are public
+                text = f'{type(e).__name__}: {e}'[:4000].replace('%', '%25').replace('\r', '').replace('\n', '%0A')
+                print(f'::error title={name}::{text}', flush=True)
 shutil.rmtree(TMP, ignore_errors=True)
 sys.exit(bool(failed))
