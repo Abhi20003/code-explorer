@@ -1,8 +1,8 @@
 {
   "name": "code-explorer",
   "displayName": "Code Explorer",
-  "version": "0.2.2",
-  "description": "Turn any repository into a zoomable architecture map, walkthrough pages for its main flows, and design pages that explain a pull request: the concepts, patterns and decisions behind it.",
+  "version": "0.3.0",
+  "description": "Turn any repository into a zoomable architecture map, walkthrough pages for its main flows, and design pages that explain a pull request: the concepts, patterns and decisions behind it, and its effect on other repositories that depend on it.",
   "author": {
     "name": "Abhishek Khurana",
     "url": "https://github.com/Abhi20003"

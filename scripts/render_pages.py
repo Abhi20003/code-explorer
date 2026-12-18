@@ -5,7 +5,7 @@ usage: render_pages.py <graph.json> <ai.json> <out_dir> <explorer.html (relative
 """
 import json, os, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from page import build
+from page import EXT_LANG, build
 from page import write as save
 
 graph_path, ai_path, out_dir, explorer = sys.argv[1:5]
@@ -25,11 +25,6 @@ def short(sid):
 def area(sid):
     a = M[S[sid]['mod']]['area']
     return '(top level)' if a == G['pkg'] else a.replace(G['pkg'] + '.', '')
-
-
-EXT_LANG = {'.py': 'python', '.go': 'go', '.java': 'java', '.js': 'javascript', '.mjs': 'javascript', '.ts': 'typescript',
-            '.tsx': 'typescript', '.rs': 'rust', '.sh': 'bash', '.html': 'xml', '.json': 'json', '.yml': 'yaml',
-            '.yaml': 'yaml', '.toml': 'ini', '.md': 'markdown', '.sql': 'sql', '.mod': 'go'}
 
 
 def file_snip(c, added_by_file):
@@ -82,8 +77,11 @@ for pr_id, L in (AI.get('learn') or {}).items():
     for i, q in enumerate(L['quiz']):
         if q.get('code'):
             snips[f'q:{i}'] = snip(q['code'], added, pr_id)
+    found = os.path.join(os.path.dirname(ai_path), 'changes', pr_id, 'uses.json')   # written by gen_uses.py
+    uses = json.load(open(found, encoding='utf-8')) if os.path.exists(found) else {}
+    snips.update(uses.get('snips') or {})
     label = pr.get('label') or f"#{pr['number']}"
-    write(f'learn-{pr_id}.html', dict(kind='pr', repo=REPO, explorer=explorer, snips=snips, learn=L,
+    write(f'learn-{pr_id}.html', dict(kind='pr', repo=REPO, explorer=explorer, snips=snips, learn=L, uses=uses.get('repos') or [],
                                       label=label if label.startswith('commit') else f'Pull request {label}'))
 
 for t in AI.get('tours') or []:

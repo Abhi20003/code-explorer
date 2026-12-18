@@ -9,6 +9,10 @@ import base64, hashlib, json, os, re
 TPL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'templates')
 LIBS = ['cytoscape.min.js', 'dagre.min.js', 'cytoscape-dagre.js', 'highlight.min.js']
 
+EXT_LANG = {'.py': 'python', '.go': 'go', '.java': 'java', '.js': 'javascript', '.mjs': 'javascript', '.ts': 'typescript',
+            '.tsx': 'typescript', '.rs': 'rust', '.sh': 'bash', '.html': 'xml', '.json': 'json', '.yml': 'yaml',
+            '.yaml': 'yaml', '.toml': 'ini', '.md': 'markdown', '.sql': 'sql', '.mod': 'go'}
+
 
 def read(*parts):
     with open(os.path.join(TPL, *parts), encoding='utf-8') as f:

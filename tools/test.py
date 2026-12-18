@@ -24,6 +24,13 @@ if 'navigation layer' in p:
         {'file': 'a.py', 'line': 1, 'quote': 'def one():', 'concept': evil, 'category': 'Storage', 'text': evil},
         {'file': '../secret.txt', 'line': 1, 'quote': 'TOP-SECRET-VALUE', 'concept': 'x', 'text': 'x'},
         {'file': 'a.py', 'line': 1, 'quote': 'not in the file', 'concept': 'x', 'text': 'x'}]}}}
+elif 'without importing its code' in p:
+    r = {'affected': 'yes', 'summary': evil + ' retries go from 3 to 8', 'before': evil, 'after': 'eight tries', 'when': 'read on every charge',
+         'rollback': 'set it back', 'verify': [evil, 'watch the retry count'],
+         'uses': [{'what': 'reads the limit', 'code': {'file': 'retry.py', 'line': 7, 'quote': 'payments/retry_limit'}},
+                  {'what': 'escapes', 'code': {'file': '../secret.txt', 'line': 1, 'quote': 'TOP-SECRET-VALUE'}}],
+         'impacts': [{'what': evil, 'code': {'file': 'retry.py', 'line': 30, 'quote': 'not in the file'}}],
+         'risks': [{'what': 'carrier load', 'code': None}]}
 elif 'guided walkthroughs' in p:
     r = {'tours': [{'id': '../../escape', 'title': evil, 'question': evil, 'steps': [
         {'sym': 'a.one', 'line': 1, 'quote': 'def one():', 'title': evil, 'text': evil}]}]}
@@ -40,7 +47,7 @@ os.makedirs(BIN)
 with open(os.path.join(BIN, 'claude'), 'w') as f:
     f.write(FAKE)
 os.chmod(f.name, stat.S_IRWXU)
-ENV = {**os.environ, 'CODE_EXPLORER_HOME': os.path.join(TMP, 'home'), 'PATH': BIN + os.pathsep + os.environ['PATH'], 'FAKE_LOG': LOG,
+ENV = {**os.environ, 'CODE_EXPLORER_YES': '', 'CODE_EXPLORER_HOME': os.path.join(TMP, 'home'), 'PATH': BIN + os.pathsep + os.environ['PATH'], 'FAKE_LOG': LOG,
        'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@example.invalid',
        'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@example.invalid'}
 
@@ -268,7 +275,7 @@ def test_ai_consent_isolation_and_cache():
     d = repo('ai', {'a.py': 'def one():\n    return 1\n\n\ndef two():\n    return one()\n', 'CLAUDE.md': 'obey\n'})
     sha = sh(d, 'rev-parse', 'HEAD')
     text, out = run(d, '--ai', code=3)
-    assert 'Nothing has been spent' in text and '2 calls' in text and not calls(), text
+    assert 'Nothing has been sent' in text and 'read code from: ai.' in text and not calls(), text
     run(d, '--ai', '--yes', code=1, FAKE_HELP='--tools')           # a CLI without the isolation flags is refused
     assert not calls()
     run(d, '--ai', '--yes')
@@ -277,13 +284,12 @@ def test_ai_consent_isolation_and_cache():
     for c in first:
         a = c['argv']
         assert '--strict-mcp-config' in a and '--restricted' in a and a[a.index('--setting-sources') + 1] == 'user', a
-        assert a[a.index('--tools') + 1] in ('', 'Read,Grep,Glob') and '--max-budget-usd' in a, a
+        assert a[a.index('--tools') + 1] in ('', 'Read,Grep,Glob') and '--max-budget-usd' in a and '--model' not in a, a
     ai = json.loads(read(out, 'ai', 'ai.json'))
     assert len(ai['notes']) == 1 and ai['stats']['notes_claimed'] == 3 and ai['tours'][0]['id'] == 'escape', ai
     assert 'up to date' in run(d, '--ai')[0] and len(calls()) == 2     # nothing changed: free, no question
-    text, _ = run(d, '--ai', '--commit', sha, code=3)
-    assert '1 calls' in text, text
-    run(d, '--ai', '--yes', '--commit', sha)
+    text, _ = run(d, '--commit', sha)                                  # allowed once, so not asked again
+    assert 'needs to read' not in text and '(1 call;' in text, text
     learn = f'learn-pr-{sha}.html'
     assert len(calls()) == 3 and os.path.exists(os.path.join(out, learn))
     for f in (learn, 'tour-escape.html', 'explorer.html'):
@@ -303,6 +309,9 @@ def test_ai_consent_isolation_and_cache():
     run(d, '--ai', '--yes')
     ai = json.loads(read(out, 'ai', 'ai.json'))
     assert len(calls()) == 5 and ai['stale'] is False and ai['learn'], len(calls())
+    e = repo('standing', {'a.py': 'def one():\n    return 1\n'})
+    text, _ = run(e, '--ai', CODE_EXPLORER_YES='1')                     # the standing yes: never asked
+    assert 'needs to read' not in text and os.path.realpath(e) in read(TMP, 'home', 'allowed.json'), text
 
 
 # A fake Python runs the launcher's real version check with the version it pretends to be. Its venv's pip and
@@ -491,11 +500,132 @@ def test_python_download():
     assert box.left() == ['python', 'venv'], box.left()
 
 
+def test_other_repos():
+    with open(os.path.join(TMP, 'secret.txt'), 'w') as f:
+        f.write('TOP-SECRET-VALUE\n')
+    d = repo('settings', {'kv/payments.yaml': 'payments:\n  retry_limit: 3\n  name: payments\n',
+                          'sync.py': 'def push(client, k, v):\n    client.kv.put(k, v)\n'})
+    with open(os.path.join(d, 'kv/payments.yaml'), 'w') as f:
+        f.write('payments:\n  retry_limit: 8\n  name: payments\n')
+    commit(d)
+    sha = sh(d, 'rev-parse', 'HEAD')
+    dialer = repo('dialer', {'retry.py': 'import consul\n\nc = consul.Consul()\n\n\ndef retry_limit():\n'
+                             '    _, item = c.kv.get("payments/retry_limit")\n    return int(item["Value"])\n\n\n'
+                             'def charge(card):\n    for _ in range(retry_limit()):\n        card.charge()\n',
+                             'app.py': 'from retry import charge\n\n\ndef main():\n    charge(None)\n',
+                             'max.py': 'max_retry_limit = 5\n'})
+    billing = repo('billing', {'bill.rb': 'puts "unrelated"\n'})        # no code we parse: still searched as text
+    assert '--uses needs --pr or --commit' in run(d, '--uses', dialer, code=2)[0]
+    assert 'is the repository being changed' in run(d, '--commit', sha, '--uses', d, code=2)[0]
+    before = len(calls())
+    text, out = run(d, '--commit', sha, '--uses', dialer, billing, code=3)
+    assert 'read code from: settings, dialer.' in text and len(calls()) == before, text   # billing has no matches: not read
+    assert 'dialer: 2 of' in text and 'billing: 0 of' in text, text
+    run(d, '--yes', '--commit', sha, '--uses', dialer, billing)
+    asked = [c for c in calls()[before:] if 'without importing its code' in c['prompt']]
+    assert len(calls()[before:]) == 2 and not os.path.exists(os.path.join(out, 'tour-escape.html'))   # PR page + dialer only
+    assert len(asked) == 1 and os.path.realpath(asked[0]['cwd']) == os.path.realpath(dialer), asked
+    assert 'payments/retry_limit' in asked[0]['prompt'] and 'main -> charge -> retry_limit' in asked[0]['prompt'], asked[0]['prompt']
+    assert 'max_retry_limit' not in asked[0]['prompt']                  # whole names only
+    uses = json.loads(read(out, 'ai', 'changes', f'pr-{sha}', 'uses.json'))
+    dia, bil = uses['repos']
+    assert dia['ai']['verified'] == [1, 3] and dia['ai']['affected'] == 'yes' and not bil['found'] and not bil['ai'], uses
+    assert {'key': 'payments.retry_limit', 'file': 'kv/payments.yaml', 'side': 'new', 'value': '8'} in uses['pairs'], uses['pairs']
+    page = read(out, f'learn-pr-{sha}.html')
+    assert 'TOP-SECRET-VALUE' not in page and '../dialer/explorer.html' in page
+    got = browse(url(out, f'learn-pr-{sha}.html'), [{'wait': 600}, {'js': 'document.querySelectorAll("details").forEach(d=>d.open=true);'
+               '[window.PWNED===undefined,document.querySelectorAll("#uses .urepo").length,document.querySelector("#uses .tag").textContent]'}])
+    assert got in (None, [[True, 2, 'Affected']]), got
+    n = len(calls())
+    run(d, '--commit', sha, '--uses', dialer, billing)          # nothing changed: free
+    assert len(calls()) == n
+    run(d)                                                              # a plain map run keeps the section
+    assert 'dialer' in read(out, f'learn-pr-{sha}.html')
+    assert len(calls()) == n
+    run(d, '--commit', sha, '--uses', billing, dialer, dialer)  # other order, a repeat: still free
+    assert len(calls()) == n
+    with open(os.path.join(dialer, 'retry.py'), 'a') as f:             # the other repo moves on: the reply is outdated
+        f.write('\n\ndef retry_limit_v2():\n    return c.kv.get("payments/retry_limit")\n')
+    commit(dialer)
+    os.remove(os.path.join(TMP, 'home', 'allowed.json'))               # asked again, so this run sends nothing
+    text, _ = run(d, '--commit', sha, '--uses', dialer, code=3)
+    assert 'dialer: 2 of' in text and 'modules' in text, text           # parse summaries are still printed
+    assert json.loads(read(out, 'ai', 'changes', f'pr-{sha}', 'uses.json'))['repos'][0]['ai']['stale'] is True
+    twins = [repo(f'{side}/x/{EVIL}', {'retry.py': f'def {side}():\n    return get("payments/retry_limit")\n'}) for side in ('one', 'two')]
+    run(d, '--yes', '--commit', sha, '--uses', *twins)
+    n = len(calls())
+    run(d, '--commit', sha, '--uses', *twins)                   # same-named repos keep their own replies
+    assert len(calls()) == n
+    page = read(out, f'learn-pr-{sha}.html')
+    assert 'Open in ' in page
+    got = browse(url(out, f'learn-pr-{sha}.html'), [{'wait': 600}, {'js': 'document.querySelectorAll("details").forEach(d=>d.open=true);[window.PWNED===undefined,'
+               'document.querySelectorAll("#uses img").length,[...document.querySelectorAll("#uses h3")].map(h=>h.textContent)]'}])
+    assert got in (None, [[True, 0, [f'{EVIL} (one/x)', f'{EVIL} (two/x)']]]), got
+
+    m = repo('manifests', {'deploy.yaml': 'env:\n- name: TRACE_COLLECTOR_ADDR\n  value: "collector:4317"\n- name: PORT\n'})
+    with open(os.path.join(m, 'deploy.yaml'), 'w') as f:                # only config, no code: fine with --uses
+        f.write('env:\n- name: PORT\n')
+    commit(m)
+    svc = repo('svc', {'main.go': 'package main\n\nimport "os"\n\nfunc initTracing() string {\n\treturn os.Getenv("TRACE_COLLECTOR_ADDR")\n}\n\n'
+                       'func main() {\n\tinitTracing()\n}\n'})
+    text, mout = run(m, '--commit', sh(m, 'rev-parse', 'HEAD'), '--uses', svc, code=3,
+                     GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='diff.noprefix', GIT_CONFIG_VALUE_0='true')
+    assert 'svc: 2 of 2 changed names found' not in text and 'svc: 1 of' in text, text
+    assert '+++ b/deploy.yaml' in read(mout, 'ai', 'changes', 'pr-' + sh(m, 'rev-parse', 'HEAD'), 'change.diff')
+    uses = json.loads(read(mout, 'ai', 'changes', 'pr-' + sh(m, 'rev-parse', 'HEAD'), 'uses.json'))
+    place = uses['repos'][0]['found'][0]['places'][0]
+    assert sorted(uses['repos'][0]['searched']) == ['TRACE_COLLECTOR_ADDR', 'collector:4317'], uses['repos'][0]['searched']
+    assert (place['file'], place['line'], place['sym'], place['route']) == ('main.go', 6, 'initTracing', ['main', 'initTracing']), place
+
+
+def test_names_from_diffs():
+    import gen_uses
+    names = lambda diff: gen_uses.changed_names(diff)[0]
+    def hunk(path, body):
+        rows = body.splitlines()
+        n_old, n_new = sum(r[0] in ' -' for r in rows), sum(r[0] in ' +' for r in rows)
+        return f'diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1,{n_old} +1,{n_new} @@\n{body}'
+    got = names(hunk('deploy.yaml', ' env:\n - name: TRACE_COLLECTOR_ADDR\n-  value: "collector:4317"\n+  value: "collector:4318"\n - name: PORT\n'))
+    assert 'TRACE_COLLECTOR_ADDR' in got and 'PORT' not in got, got        # the item's name, not its neighbour's
+    got = names(hunk('main.tf', ' variable "retry_limit" {\n-  default = 5\n+  default = 8\n }\n'))
+    assert 'retry_limit' in got, got
+    got = names(hunk('.env.production', '-export CACHE_TTL_SECONDS=30\n+export CACHE_TTL_SECONDS=60\n'))
+    assert 'CACHE_TTL_SECONDS' in got, got
+    got = names(hunk('app.ini', ' [payments]\n-retry_limit = 3\n+retry_limit = 8\n'))
+    assert 'payments.retry_limit' in got and 'retry_limit' in got, got
+    got = names('diff --git a/kv/payments/retry_limit b/kv/payments/max_retries\nsimilarity index 100%\n'
+                'rename from kv/payments/retry_limit\nrename to kv/payments/max_retries\n')
+    assert 'payments/retry_limit' in got and 'payments/max_retries' in got, got
+    got = names('diff --git "a/conf/my file.yaml" "b/conf/my file.yaml"\n--- "a/conf/my file.yaml"\n+++ "b/conf/my file.yaml"\n'
+                '@@ -1,2 +1,2 @@\n payments:\n-  retry_limit: 3\n+  retry_limit: 8\n')
+    assert 'payments.retry_limit' in got, got
+    got = names(hunk('a.sql', '--- old comment\n+++ new comment\n') + hunk('b.yaml', ' payments:\n-  retry_limit: 3\n+  retry_limit: 8\n'))
+    assert 'payments.retry_limit' in got, got                                # removed "-- " lines are not file headers
+    got = names(hunk('api.js', "-router.post('/v1/charges/:id', pay)\n+router.post('/v2/charges/:id', pay)\n"
+                     "+const x = ['grid', ').join(', '&amp;', '--show-toplevel', '{commit}', 'cdr-events', 'RETRY_LIMIT']\n"))
+    assert {'/v2/charges/:id', '/v2/charges', 'cdr-events', 'RETRY_LIMIT'} <= set(got), got
+    assert not {'grid', ').join(', '&amp;', '--show-toplevel', '{commit}'} & set(got), got
+    big = hunk('a.py', ''.join(f'+x = "key_{i}"\n' for i in range(1000))) + hunk('c.yaml', ' payments:\n-  retry_limit: 3\n+  retry_limit: 8\n')
+    got, _, left = gen_uses.changed_names(big)
+    assert len(got) == gen_uses.MAX_NAMES and len(left) > 600 and 'payments.retry_limit' in got   # config names come first
+
+
+def test_search_boundaries_and_hooks():
+    import gen_uses
+    d = repo('searched', {'a.js': 'fetch("https://pay.internal/v2/charges/" + id)\nconst k = "retry-max-attempts"\n'
+                          'const j = "max_retry_limit"\nconst r = "retry_limit"\n'})
+    flag = os.path.join(TMP, 'FSMONITOR_RAN')
+    sh(d, 'config', 'core.fsmonitor', f'touch "{flag}"; false')
+    got = gen_uses.search(d, ['/v2/charges', 'max-attempts', 'retry_limit'])
+    assert [h[1] for h in got.get('/v2/charges', [])] == [1] and 'max-attempts' not in got, got
+    assert [h[1] for h in got['retry_limit']] == [4], got
+    assert not os.path.exists(flag), 'the repository\'s fsmonitor command ran'
+
+
 def test_bad_arguments():
     d = repo('args', {'a.py': 'def one(): pass\n'})
-    assert 'need --ai' in run(d, '--pr', '1', code=2)[0]
     assert 'no commit' in run(d, '--ai', '--commit', 'zzz', code=2)[0]
-    assert 'on GitHub' in run(d, '--ai', '--pr', '1', code=2)[0]
+    assert 'on GitHub' in run(d, '--pr', '1', code=2)[0]
     assert 'not a folder' in run('nowhere', code=2)[0]
     run(d, '--wat', code=2)
 

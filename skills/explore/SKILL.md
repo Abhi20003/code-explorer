@@ -17,16 +17,19 @@ Arguments from the user: `$ARGUMENTS`
    git repository in the current directory (`git rev-parse --show-toplevel`). If there is no repository either, ask.
 2. Decide on the AI layer.
    - Without `--ai` the run is free and takes seconds. It produces the map only.
-   - `--ai` adds area summaries, design notes and walkthrough pages by calling `claude -p` (Sonnet) several times.
-     It takes a few minutes and costs money: from about USD 0.10 for a tiny repo to about USD 5 for a 60k-line repo at
-     API prices. Saved replies are reused until the code they describe changes.
+   - `--ai` adds area summaries, design notes and walkthrough pages by calling `claude -p` several times, with
+     whatever model the user's Claude Code is set to use. It takes a few minutes. Saved replies are reused until the
+     code they describe changes.
    Pass `--ai` when the user asked for it, or asked for walkthroughs, explanations or design notes. If they only
    asked for a map, run without it and mention that `--ai` exists.
 3. Run it with Bash, with a 10-minute timeout:
    `"${CLAUDE_PLUGIN_ROOT}/explore.sh" <target> [--ai]`
-   With `--ai` and something to pay for, it builds the map, prints the estimated cost and stops with exit code 3. Tell the
-   user the estimate, ask, and WAIT for a clear yes before running it again with `--yes` (in the background for a large
-   repository). Never add `--yes` on your own.
+   The first time Claude needs to read a repository, the tool stops with exit code 3 and names the repositories it
+   needs ("Claude needs to read code from: ..."). Ask the user whether Claude may read those repositories, and WAIT for
+   a clear yes. Asking for the page is not a yes to reading another repository's code. After they agree, run the same
+   command with `--yes`, in the background for a large repository. Never add `--yes` on your own. The answer is
+   remembered per repository, so later runs on the same repositories don't stop. If the user has set
+   `CODE_EXPLORER_YES=1` (in their shell or Claude Code settings), the tool never stops to ask.
 4. Open the result. The output names `explorer.html`. Open it with `open` on macOS or `xdg-open` on
    Linux. With `--ai`, the same folder also has `tour-*.html` walkthrough pages, linked from the explorer's
    "Walkthroughs & PRs" menu.

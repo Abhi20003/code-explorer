@@ -11,7 +11,7 @@ an AI assistant wrote, well enough to explain its design.
 | you need | for | check with |
 |---|---|---|
 | macOS or Linux, with `bash` and `git` | everything | `git --version` |
-| [Claude Code](https://claude.com/claude-code), logged in | the plugin, and anything with `--ai` | `claude --version` |
+| [Claude Code](https://claude.com/claude-code), logged in | the plugin, and `--ai`, `--pr` or `--commit` | `claude --version` |
 | [GitHub CLI](https://cli.github.com), logged in | explaining a pull request | `gh auth status` |
 | a browser | viewing the pages; they work offline | |
 
@@ -63,9 +63,13 @@ To undo all of this, delete `~/.code-explorer`. That also deletes your saved map
 ### Good to know before you run it
 
 - **The plain map is free and runs on your machine.** The script parses the code locally and makes no AI calls.
-- **`--ai` and `explain-change` use your Claude account.** They send code from the repository to Claude through the
-  `claude` CLI. You see an estimated cost first, and nothing is spent until you say yes. Results are saved, and only the
-  parts whose code changed are paid for again. Until you refresh them, the map marks them as outdated.
+- **`--ai` and `explain-change` use your Claude Code.** They send code to Claude through the `claude` CLI, with
+  whatever model and provider it is set up to use (including Bedrock, Vertex or other setups configured in your Claude
+  Code settings). The first time a repository's code would be read, the tool asks for permission and names the
+  repositories; nothing is sent until you say yes. The answer is remembered per repository (`~/.code-explorer/allowed.json`).
+  To never be asked, set `CODE_EXPLORER_YES=1` in your shell or in Claude Code's settings
+  (`"env": {"CODE_EXPLORER_YES": "1"}` in `~/.claude/settings.json`). Results are saved, and only the parts whose
+  code changed are written again. Until you refresh them, the map marks them as outdated.
 - **Repositories are treated as untrusted.** Claude runs with read-only file tools, or none, and ignores the repository's
   own hooks, MCP servers and settings. The generated pages can't run code from the repository or load anything from
   the network.
@@ -83,10 +87,11 @@ Ask in plain words, or call the skills directly:
 | `/code-explorer:explore --ai` | adds summaries, design notes and walkthrough pages |
 | `/code-explorer:explain-change 123` | builds a design page for pull request 123 |
 | `/code-explorer:explain-change a1b2c3d` | builds a design page for a commit |
+| `/code-explorer:explain-change 123, it affects ~/src/dialer` | also explains how `dialer` behaves differently because of the change |
 | "show me how this codebase is laid out" | Claude picks the right skill |
 
-Claude runs the tool, opens the result in your browser, and tells you where the files are. Before anything that
-costs money, it shows the estimated cost and waits for your yes.
+Claude runs the tool, opens the result in your browser, and tells you where the files are. The first time a
+repository's code would be sent to Claude, it asks for your permission.
 
 ## Use it without Claude Code
 
@@ -96,8 +101,9 @@ cd code-explorer
 ./explore.sh ~/src/some-repo                          # map only: free, a few seconds
 ./explore.sh owner/name                               # a GitHub repo, cloned for you (links work too)
 ./explore.sh ~/src/some-repo --ai                     # + summaries, design notes, walkthrough pages
-./explore.sh ~/src/some-repo --ai --pr 123            # + a design page for a merged pull request
-./explore.sh ~/src/some-repo --ai --commit a1b2c3d    # + a design page for a commit
+./explore.sh ~/src/some-repo --pr 123                 # + a design page for a merged pull request
+./explore.sh ~/src/some-repo --commit a1b2c3d         # + a design page for a commit
+./explore.sh ~/src/config --pr 123 --uses ~/src/dialer owner/billing        # + the change's effect on other repos
 ```
 
 When it finishes, it prints the path of `explorer.html`. Open that file in your browser.
@@ -111,9 +117,29 @@ For each repository:
   code, with every line that calls something linked to the code it calls.
 - **`tour-*.html`** (with `--ai`): walkthrough pages for the main flows, for example "how a call gets resolved". The page scrolls; a
   pinned route diagram zooms in on the current step.
-- **`learn-*.html`** (with `--ai --pr` or `--commit`): a design page for one change. It covers the problem,
+- **`learn-*.html`** (with `--pr` or `--commit`): a design page for one change. It covers the problem,
   the idea, a mechanism diagram with a before/after toggle, the patterns used, the design decisions with their
   alternatives, and self-check questions. Each code block links into the explorer at that line.
+
+### Changes that reach other repositories
+
+Some changes have their effect somewhere else. A pull request changes a Consul value, an env var, an API route, a
+message topic or a JSON field, and another repository that reads it starts behaving differently. Name those
+repositories with `--uses` (folders or GitHub links), and the design page gets an **Effect on other repos** section
+with one block per repository:
+
+1. **Free, on your machine.** The tool collects the names the change touched from the diff: quoted strings, config
+   keys with their full YAML path, config values such as env var names and `host:port`, and the paths of
+   one-value-per-file config. It searches each repository for whole-name matches, skips names that appear too often
+   to mean anything, and follows that repository's call graph up from each match to its entry points.
+2. **One Claude call per repository with matches.** Claude reads
+   that repository around the matches and writes what it did before and does now, when the change takes effect
+   (live, cached, or after a restart), the risks, how to check it after release, and how to roll it back. Its code
+   references are checked against that repository. A repository with no matches isn't sent to Claude at all, and
+   the page says so.
+
+Each repository given with `--uses` is parsed and gets its own map, so its code blocks link into it. The changed
+repository may hold only config files.
 
 Each output is a single HTML file with everything inside it. Open it in a browser; no server or internet is needed.
 
@@ -139,9 +165,15 @@ All screenshots are of this repository, explored by itself.
    prefix is learned from the code. Calls are resolved by scope, imports, `self`/`this`/receivers, and the
    declared types of local variables. A call that can only be matched by its name is drawn dashed and labeled
    a guess.
-2. **AI layer** (`scripts/gen_ai.py`, `scripts/gen_learn.py`). Claude reads the code and writes summaries, design
-   notes, walkthroughs and change pages. Every code citation must quote an exact line. Citations are checked
-   against the source on every run, and any that don't match are dropped. The page shows how many passed.
+2. **AI steps.** Each feature runs only its own:
+   - `--ai` (`scripts/gen_ai.py`): Claude reads the code of each area and writes summaries, design notes and
+     walkthroughs. This is the only step that covers the whole repository.
+   - `--pr` / `--commit` (`scripts/gen_learn.py`): one call that reads the diff, the description and whatever files
+     it needs, and writes the design page.
+   - `--uses` (`scripts/gen_uses.py`): the free search described above, then one call per repository with matches.
+
+   Every code citation must quote an exact line. Citations are checked against the source on every run, and any
+   that don't match are dropped. Each page shows how many passed.
 3. **Render** (`scripts/render.py`, `scripts/render_pages.py`). Data and libraries are embedded into `templates/*.html`.
 
 ### Adding a language
@@ -178,6 +210,7 @@ scripts/code_graph.py    repo -> graph.json (modules, symbols, calls, imports, a
 scripts/languages.json   the only per-language input
 scripts/gen_ai.py        summaries, design notes, walkthroughs (-> ai.json)
 scripts/gen_learn.py     design page content for one PR or commit (-> ai.json)
+scripts/gen_uses.py      the effect of that change on repositories given with --uses (-> uses.json)
 scripts/ai_common.py     saved replies, and checking citations against the source
 scripts/claude_call.py   runs `claude -p`, isolated from the repository
 scripts/page.py          embeds data and libraries into a template
@@ -207,6 +240,9 @@ node tools/drive.mjs "file://$HOME/.code-explorer/out/<repo>/explorer.html" /tmp
 - Tests, docs, vendored code and build output are left off the map. Each run prints what was skipped.
 - The diagrams on design pages are a model of the mechanism written by the AI. Their code references are checked;
   their arrows are not.
+- `--uses` finds a dependency only when both sides spell the name the same way. A key built at run time
+  (`f"{env}/timeout"`), or an address taken from service discovery, is missed. The page lists the names it searched
+  for, so you can see what was looked at.
 - Rust macros and trait dispatch, and JavaScript methods added at run time, are mostly not resolved.
 - Alpine Linux on ARM isn't supported, because the parser has no ready-made packages for it.
 
